@@ -2,9 +2,7 @@ venv/
 __pycache__/
 *.pyc
 ansys_temp/
-*.db
 *.dbb
-*.rst
 *.rth
 *.emat
 *.esav

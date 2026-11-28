@@ -1,0 +1,5 @@
+outs:
+- md5: 4748bc19a7073178d11a0737cdb62d3c
+  size: 6160384
+  hash: md5
+  path: sandwich_modelC_asym_fine24.db

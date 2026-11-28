@@ -1,0 +1,5 @@
+outs:
+- md5: 17f4dd1dca1a4bb4bad436496ea42ce1
+  size: 223805440
+  hash: md5
+  path: sandwich_modelC_asym_0p5mm.db

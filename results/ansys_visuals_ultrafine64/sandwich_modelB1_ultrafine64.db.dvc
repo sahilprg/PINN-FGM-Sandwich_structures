@@ -1,0 +1,5 @@
+outs:
+- md5: ec98ffa6916a011d66d2ac6ee09c41c9
+  size: 43909120
+  hash: md5
+  path: sandwich_modelB1_ultrafine64.db

@@ -1,0 +1,5 @@
+outs:
+- md5: 4113ce21867553ea3420aa3e9ac5a13a
+  size: 1638400
+  hash: md5
+  path: sandwich_modelB1.db

@@ -1,0 +1,5 @@
+outs:
+- md5: 575544af2d8aa78e506e80d3052a9c1f
+  size: 5963776
+  hash: md5
+  path: sandwich_modelB1_fine32.db

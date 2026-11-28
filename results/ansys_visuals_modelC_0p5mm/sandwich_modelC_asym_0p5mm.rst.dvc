@@ -1,0 +1,5 @@
+outs:
+- md5: b192eb7f3704ece3cbc38bda8bbd89c4
+  size: 93978624
+  hash: md5
+  path: sandwich_modelC_asym_0p5mm.rst
