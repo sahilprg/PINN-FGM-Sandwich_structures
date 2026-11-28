@@ -1,0 +1,5 @@
+Model,Output,ANN_R2,PINN_R2,ANN_MAPE_pct,PINN_MAPE_pct
+Model_B2_Fine24,f1_Hz,0.978,0.9958,5.37,2.48
+Model_B2_Fine24,w_max_mm,0.9286,0.9998,10.78,5.42
+Model_B2_Fine24,Stress_MPa,0.9444,0.977,11.29,11.03
+Model_B2_Fine24,Strain_max,0.9755,0.9847,10.69,10.99

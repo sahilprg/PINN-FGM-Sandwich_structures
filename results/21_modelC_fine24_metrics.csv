@@ -1,0 +1,6 @@
+Model,Output,ANN_R2,PINN_R2,ANN_MAPE_pct,PINN_MAPE_pct
+Model_C_Asym_Fine24,f1_Hz,0.9885,0.9905,5.79,3.58
+Model_C_Asym_Fine24,w_max_mm,0.8777,0.9978,11.45,6.91
+Model_C_Asym_Fine24,Top_Al2O3_MPa,0.9223,0.9989,7.64,4.61
+Model_C_Asym_Fine24,Bot_Al_MPa,0.922,0.9984,10.33,4.72
+Model_C_Asym_Fine24,Strain_max,0.918,0.9985,10.48,4.64
