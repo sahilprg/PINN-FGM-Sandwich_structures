@@ -1,93 +1,166 @@
-\documentclass[final,5p,times,twocolumn]{elsarticle}
+\documentclass[11pt,a4paper]{article}
 
-\usepackage{amsmath,amssymb,amsfonts}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath}
+\usepackage{newtxtext,newtxmath}
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{setspace}
 \usepackage{graphicx}
 \usepackage{booktabs}
-\usepackage{multirow}
 \usepackage{array}
 \usepackage{subcaption}
-\usepackage{float}
-\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+\usepackage{caption}
+\usepackage[section]{placeins}
+\usepackage{cite}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
 
-\journal{Thin-Walled Structures}
+\setstretch{1.15}
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+
+% Clean header and footer matching a formal BTP report
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancyfoot[L]{\footnotesize\itshape IIITDM Kurnool -- B.Tech Project Report (Sahil Pazare, 123ME0020)}
+\fancyfoot[R]{\footnotesize\thepage}
+
+\fancypagestyle{firstpage}{
+    \fancyhf{}
+    \renewcommand{\headrulewidth}{0pt}
+    \renewcommand{\footrulewidth}{0.4pt}
+    \fancyfoot[L]{\footnotesize\itshape IIITDM Kurnool -- B.Tech Project Report}
+    \fancyfoot[R]{\footnotesize\thepage}
+}
+
+\captionsetup{
+    font=small,
+    labelfont=bf,
+    skip=6pt
+}
+
+\lstdefinestyle{pythonstyle}{
+    language=Python,
+    basicstyle=\ttfamily\scriptsize,
+    keywordstyle=\color{blue!70!black}\bfseries,
+    commentstyle=\color{green!45!black}\itshape,
+    stringstyle=\color{red!60!black},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    numbersep=6pt,
+    frame=single,
+    rulecolor=\color{black!25},
+    backgroundcolor=\color{gray!4},
+    breaklines=true,
+    breakatwhitespace=false,
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false,
+    tabsize=4,
+    captionpos=t
+}
 
 \begin{document}
+\thispagestyle{firstpage}
 
-\begin{frontmatter}
+% ==============================================================================
+% TITLE BLOCK
+% ==============================================================================
+\begin{center}
+    {\LARGE\bfseries Physics-Informed Neural Networks (PINNs) Multi-Objective Bending, Vibration, and Buckling Analysis of Asymmetric Cut-Out Functionally Graded Sandwich Plates\par}
+    \vspace{0.9em}
+    {\large\bfseries Sahil Pazare (Roll No.~123ME0020)\par}
+    \vspace{0.25em}
+    {\normalsize Supervisor: Dr.~Pawan Kumar\par}
+    \vspace{0.2em}
+    {\small\itshape Department of Mechanical Engineering, Indian Institute of Information Technology, Design and Manufacturing (IIITDM) Kurnool, Andhra Pradesh, India\par}
+\end{center}
 
-\title{Static, Free-Vibration, and Multi-Objective Design Analysis of Symmetric and Asymmetric Functionally Graded Sandwich Plates with Cut-Outs Using Physics-Informed Neural Networks}
+\vspace{0.4em}
+\hrule
+\vspace{0.8em}
 
-\author[inst1]{Sahil\corref{cor1}}
-\ead{sahil@institute.edu.in}
+% ==============================================================================
+% ABSTRACT
+% ==============================================================================
+\noindent\textbf{\large Abstract}\par
+\vspace{0.25em}
+Perforated functionally graded sandwich panels are widely used where high bending stiffness and low mass must coexist with circular access or fastener cut-outs, yet repeated finite element solves make parametric sizing costly. Here, automated eight-node \texttt{SHELL281} modelling in ANSYS Mechanical APDL is paired with Physics-Informed Neural Networks (PINNs) across four sandwich layups: homogeneous Al/PE-Wax (Model~A), symmetric graded Al/PE-Wax (Model~B1), symmetric graded $\mathrm{Al/Al_2O_3}$ (Model~B2), and an asymmetric plate combining a pure $\mathrm{Al_2O_3}$ top face, a 20-sublayer power-law graded core, and a pure Al bottom face (Model~C).
 
-\cortext[cor1]{Corresponding author.}
-\affiliation[inst1]{organization={Department of Mechanical Engineering},
-            addressline={Institute of Technology},
-            city={India},
-            country={India}}
+A dataset mesh (Fine-24, 48 quadratic elements around the hole) was audited across all six boundary conditions (CCCC, SCSC, CSCS, SSSS, CFCF, and CFFF) against a uniform 0.5~mm mesh (41,571 elements, 125,621 nodes). Global frequency and deflection agree within $0.000\%$--$0.007\%$ in all cases, and hole-rim stresses on the four closed boundaries agree within $0.50\%$; higher corner stresses on CFCF and CFFF at 0.5~mm stem from the linear shell singularity at sharp $90^\circ$ clamped--free corners. Across 1,440 verified simulations (360 per layup), a Mindlin-PINN built on exact section integrals ($D_{\mathrm{eff}} = D - B^2/A$, $S_{\mathrm{eff}}$, $\bar{m}$, and $z_0 = B/A$), Hooke's law, and a Rayleigh static--modal balance outperforms an equivalent plain ANN on every dataset. On unseen Model~C panels it predicts five coupled outputs ($f_1$, $w_{\max}$, top $\mathrm{Al_2O_3}$ stress, bottom Al stress, and peak strain) with a mean $R^2$ of 0.9968 and $4.89\%$ MAPE (against $9.14\%$ for the plain ANN), running $1.30 \times 10^6$ times faster than ANSYS. A 2D Mindlin-PDE PINN reconstructs the deflection ($R^2 = 0.9942$) and Mode-1 ($R^2 = 0.9983$) fields from $15\%$ of the mesh nodes, and screening 5,000 graded Al/PE-Wax designs takes 0.67~s with live ANSYS frequency verification within $-0.82\%$ to $+2.75\%$.
 
-\begin{abstract}
-This study presents a unified finite element and Physics-Informed Neural Network (PINN) framework for the coupled static bending, free-vibration, and multi-objective design analysis of symmetric and asymmetric sandwich functionally graded material (SFGM) plates containing central circular cut-outs. Four structural architectures are investigated using eight-node quadratic shear-deformable \texttt{SHELL281} elements in ANSYS Mechanical APDL driven via PyMAPDL: homogeneous Al/PE-Wax (Model~A), symmetric graded Al/PE-Wax (Model~B1), symmetric graded $\mathrm{Al/Al_2O_3}$ (Model~B2), and a continuous Type-B asymmetric sandwich comprising a pure $\mathrm{Al_2O_3}$ top face, a 20-sublayer power-law graded core, and a pure Al bottom face (Model~C). Mesh independence is established across all six boundary conditions (\texttt{CCCC}, \texttt{SCSC}, \texttt{CSCS}, \texttt{SSSS}, \texttt{CFCF}, and \texttt{CFFF}) against a 0.5~mm ultra-fine reference discretization containing 41,571 elements and 125,621 nodes, confirming 0.000\%--0.007\% deviation in global frequency and deflection and under 0.50\% deviation in hole-rim stress on closed boundaries, while identifying linear-elastic stress singularities at 90$^\circ$ clamped--free corners. Across 1,440 verified simulations (360 plates per model), a Mindlin-PINN embedding analytical shear-deformable priors, Rayleigh static--modal energy coupling, Hooke's law, and—for Model~C—the shifted neutral axis ($z_0 = B/A$) and reduced bending stiffness ($D_{\mathrm{eff}} = D - B^2/A$) consistently outperforms conventional artificial neural networks (ANNs), particularly under sparse training regimes. On Model~C, the Asymmetric Mindlin-PINN simultaneously predicts five coupled structural outputs ($f_1$, $w_{\max}$, top $\mathrm{Al_2O_3}$ stress, bottom Al stress, and peak strain) with a mean $R^2 = 0.9968$ and mean MAPE of 4.89\% (versus 9.14\% for a plain ANN) at a 1.30$\times 10^6\times$ inference speedup over ANSYS. Furthermore, 2D Mindlin-PDE PINNs reconstruct full-field static deflection ($R^2 = 0.9942$) and fundamental mode shapes ($R^2 = 0.9983$) from 15\% sparse nodal observations, and PINN-driven screening of 5,000 graded designs completes in 0.67~s with live ANSYS verification confirming fundamental frequency errors within $-0.82\%$ to $+2.75\%$.
-\end{abstract}
+The 0.5~mm Model~C model is further extended to uniaxial linear buckling and damped Mode-Superposition forced vibration, and paired with dedicated physics-informed surrogates for all three regimes. Under uniaxial compression, the 20~mm cut-out lowers the fundamental buckling load by $9.08\%$ under SSSS ($5951.70$~kN/m) and $13.18\%$ under CCCC ($14133.73$~kN/m); trained on 240 Fine-24 buckling plates, a Buckling Mindlin-PINN attains $R^2 = 0.9982$ ($1.80\%$ MAPE vs.\ $2.99\%$ for a plain ANN, cutting sparse-data error by up to $4.14\times$ at $1.75 \times 10^6\times$ speedup) and predicts the unseen 0.5~mm $c_f = 0.60$ benchmarks zero-shot within $-0.21\%$ (SSSS) and $+0.96\%$ (CCCC). For forced vibration ($\zeta = 1\%, 2\%, 5\%$), a Transfer-Function Harmonic PINN trained only on $\zeta = 1\%$ and $5\%$ predicts unseen $\zeta = 2\%$ uniform and off-centre multi-mode FRFs across $0$--$18$~kHz with $0.046\%$ and $0.081\%$ MAPE (where a plain MLP reaches $35.4\%$ and diverges at $983\%$), while a pure-physics Hard-IC Transient ODE-PINN trained with zero ANSYS transient data matches the 0.5~mm sudden 500~N step-load traces with $R^2 = 0.9937$--$0.9965$ and peak dynamic load factor errors within $0.39\%$.
 
-\begin{keyword}
-Functionally graded sandwich plates \sep
-Asymmetric FGM core \sep
-Physics-Informed Neural Networks (PINN) \sep
-Finite Element Analysis (\texttt{SHELL281}) \sep
-Free vibration and static bending \sep
-Circular cut-outs
-\end{keyword}
+\vspace{0.4em}
+\noindent\textbf{Keywords:} Functionally graded sandwich plates; Asymmetric FGM core; Physics-Informed Neural Networks; \texttt{SHELL281} finite element analysis; Uniaxial buckling; Forced vibration; Circular cut-outs
 
-\end{frontmatter}
+\vspace{0.5em}
+\hrule
+\vspace{0.6em}
 
-%% =========================================================================
+% ==============================================================================
+% SECTION 1: INTRODUCTION (HUMANISED PROSE, ALL 20 REFERENCES CITED)
+% ==============================================================================
 \section{Introduction}
 \label{sec:intro}
 
-Conventional three-layer sandwich plates combine stiff outer face sheets with a lightweight core to achieve high flexural stiffness-to-weight ratios in aerospace, marine, automotive, and thermal-protection structures. However, abrupt material discontinuities across face--core interfaces generate severe interlaminar shear stresses and delamination under mechanical or thermal loading. Functionally graded materials (FGMs), originally conceptualized by Koizumi~\cite{koizumi1997}, eliminate sharp interfacial modulus jumps by continuously varying constituent volume fractions along the thickness direction~\cite{reddy2000}. Extending this concept to sandwich functionally graded material (SFGM) panels allows tailored stiffness, mass, and damage tolerance through power-law gradation~\cite{tounsi2013,nguyen2015}.
+Conventional three-layer sandwich panels pair stiff outer skins with a low-density core to keep flexural rigidity high without adding unnecessary weight. That construction works well in aircraft fairings, marine bulkheads, and transport decks, though it carries a persistent structural drawback: elastic properties jump sharply across each skin--core interface. Under transverse bending or thermal cycling, those jumps drive interlaminar shear spikes that initiate face-sheet debonding. Koizumi~\cite{koizumi1997} originally introduced functionally graded materials (FGMs) for Japanese thermal-barrier components to eliminate such abrupt transitions by varying ceramic and metal volume fractions continuously through the thickness~\cite{reddy2000}. Applying a continuous power-law gradation inside a sandwich layup produces a sandwich FGM (SFGM) plate whose stiffness, natural frequencies, and through-thickness stress profile can be adjusted directly through the core-to-thickness ratio and the grading index~\cite{tounsi2013,nguyen2015}.
 
-Extensive analytical and numerical investigations have addressed the static bending and free-vibration mechanics of FGM and SFGM plates. Vel and Batra~\cite{vel2004} established exact three-dimensional elasticity solutions for rectangular FGM plates, while Talha and Singh~\cite{talha2010} and Nguyen et al.~\cite{nguyen2015} formulated higher-order shear deformation theory (HSDT) finite element models for SFGM bending, buckling, and vibration. Sarangan and Singh~\cite{sarangan2016} examined closed-form shear deformation kinematics for laminated and sandwich panels, and Tounsi et al.~\cite{tounsi2013} applied refined trigonometric shear deformation theory to thermoelastic bending. When geometric discontinuities such as central cut-outs are introduced for inspection ports, wiring passages, or weight reduction, analytical Navier solutions break down and high-resolution finite element discretization is required to resolve hole-rim stress concentrations and coupled mass--stiffness shifts~\cite{singh2023,singh2024}.
+Accurate analysis of SFGM plates hinges on how transverse shear is represented, especially for moderately thick panels or compliant cores where classical Kirchhoff theory overpredicts stiffness. First-order shear deformation theory (FSDT), formulated by Reissner~\cite{reissner1945} and Mindlin~\cite{mindlin1951}, relaxes the normality constraint by introducing independent cross-section rotations and rotary inertia. Because FSDT predicts constant shear strain across the thickness and relies on a shear correction factor, a wide body of analytical and finite element work turned to higher-order kinematics that satisfy zero shear traction on the free faces. Vel and Batra~\cite{vel2004} supplied exact three-dimensional elasticity benchmarks for rectangular FGM plates, against which later two-dimensional formulations are routinely judged. Talha and Singh~\cite{talha2010} implemented higher-order shear deformation theory (HSDT) elements for bending and free vibration, Tounsi et~al.~\cite{tounsi2013} derived a refined trigonometric model for thermoelastic bending of FGM sandwiches, and Nguyen et~al.~\cite{nguyen2015} applied a refined HSDT across thick-to-thin aspect ratios for bending, vibration, and buckling of symmetric SFGM panels. Sarangan and Singh~\cite{sarangan2016} subsequently compared competing higher-order shear models across laminated and sandwich layups. Manufacturing defects and elastic supports add further complexity: Gupta and Talha~\cite{gupta2018} showed how even and uneven porosity degrades flexural and vibrational stiffness under a nonpolynomial shear--normal theory, while Singh and Harsha~\cite{singh2019} obtained closed-form vibration and buckling results for S-FGM sandwich plates on Pasternak foundations under mixed edge restraints.
 
-Because parametric finite element sweeps across boundary conditions, cut-out ratios, core fractions, and power-law exponents are computationally expensive, data-driven surrogates have gained rapid adoption. Singh et al.~\cite{singh2024} trained an artificial neural network (ANN) on 24,000 finite element simulations to predict the non-dimensional frequency parameter of porous symmetric SFGM plates with cut-outs, achieving $R^2 = 0.977$. Similar ANN surrogates have been applied to auxetic honeycomb sandwiches~\cite{pham2022} and thermal FGM vibrations~\cite{tran2021}. Despite their speed, purely data-driven ANNs suffer from three critical limitations: (i) they require thousands of training simulations to generalize accurately, (ii) they do not enforce governing structural mechanics laws such as constitutive elasticity or static--modal energy coupling, and (iii) existing studies overwhelmingly restrict attention to \emph{symmetric} layups predicting a single scalar frequency output, overlooking asymmetric face-sheet configurations where bending--extension coupling shifts the neutral axis and induces pronounced top-to-bottom stress asymmetry.
+In service, structural panels seldom remain intact over their full footprint. Circular and elliptical openings are cut for routing cables, hydraulic lines, fasteners, and inspection access, or simply to trim mass. Once a cut-out is present, closed-form Navier series break down and stress concentrates around the free hole boundary, making finite element discretisation necessary. Singh and Gupta~\cite{singh2022a,singh2023} demonstrated how circular and elliptical cut-outs couple with initial geometric imperfections and mixed boundary conditions to alter natural frequencies, and Singh et~al.~\cite{singh2022b} extended that analysis to porous perforated SFGM panels on elastic foundations under hygro-thermal loads.
 
-\subsection{Scope and novelty of the study}
-\label{sec:novelty}
+Because fine-mesh finite element sweeps become impractical during preliminary sizing, data-driven surrogates have been explored as fast replacements. Singh et~al.~\cite{singh2024} generated 24,000 finite element runs to train a multilayer perceptron for the non-dimensional frequency of porous symmetric SFGM plates with cut-outs, attaining $R^2 = 0.977$. Comparable neural surrogates coupled with smoothed ES-MITC3 elements have been reported for auxetic honeycomb sandwich panels~\cite{pham2022}, thermally loaded FGM plates on elastic foundations~\cite{tran2021}, and free vibration and buckling of porous graded beams~\cite{turan2023}. Standard black-box networks still run into clear limits when used for structural design. They require large training banks to handle simultaneous changes in boundary conditions, thickness ratio, and core compliance; they enforce neither Hooke's law nor the energy coupling between static deflection and natural frequency; they flatten narrow low-damping resonance peaks in frequency-response sweeps; and prior studies focused almost entirely on symmetric plates with a single scalar frequency output. When the layup is asymmetric---for instance, a stiff $\mathrm{Al_2O_3}$ top skin and a ductile Al bottom skin joined through a graded core---the 5.43:1 modulus contrast pulls the physical neutral surface away from the geometric mid-plane ($z_0 = B/A$), reduces flexural rigidity via bending--extension coupling ($D_{\mathrm{eff}} = D - B^2/A$), splits the peak stresses sharply between the two outer skins, and introduces pre-buckling eccentricity under in-plane compression.
 
-To overcome these limitations, this paper introduces a physics-embedded surrogate and field-reconstruction framework based on Physics-Informed Neural Networks (PINNs)~\cite{raissi2019} integrated directly with automated ANSYS Mechanical APDL (\texttt{SHELL281}) simulations. The principal contributions of this work are:
+Physics-Informed Neural Networks (PINNs), formalised by Raissi et~al.~\cite{raissi2019} and surveyed by Karniadakis et~al.~\cite{karniadakis2021}, provide a direct way to embed known mechanics into the surrogate. Rather than regressing raw geometric inputs directly to finite element outputs, a network can learn log-space corrections over analytical Reissner--Mindlin estimates, embed exact rational transfer functions for harmonic sweeps, or solve damped modal differential equations with hard initial conditions while being penalised for violating constitutive laws and energy ratios on unlabelled plates. That formulation cuts the sample requirement sharply and keeps predictions physically consistent across static, modal, stability, and dynamic regimes.
+
+\subsection{Scope and novelty of the work}
+\label{sec:scope}
+
+This project pairs scripted ANSYS Mechanical APDL (\texttt{SHELL281}) simulations with physics-informed surrogates~\cite{raissi2019,karniadakis2021} across symmetric and asymmetric perforated sandwich plates, carrying the asymmetric Model~C workflow through static bending, free vibration, linear uniaxial buckling, and damped forced vibration. Five concrete contributions distinguish the study from earlier ANN-based plate papers:
+
 \begin{enumerate}
-    \item \textbf{Unified symmetric and asymmetric SFGM benchmark:} Four distinct structural families—homogeneous Al/PE-Wax (Model~A), symmetric graded Al/PE-Wax (Model~B1), symmetric graded $\mathrm{Al/Al_2O_3}$ (Model~B2), and an asymmetric Type-B FGM-core sandwich with pure $\mathrm{Al_2O_3}$ top face and pure Al bottom face (Model~C)—are simulated across 1,440 verified plates spanning six boundary conditions (\texttt{CCCC}, \texttt{SCSC}, \texttt{CSCS}, \texttt{SSSS}, \texttt{CFCF}, \texttt{CFFF}) and six layer-thickness ratios.
-    \item \textbf{Ultra-fine 0.5~mm mesh-independence audit:} Every boundary condition of the asymmetric 22-layer plate is validated against a 41,571-element (125,621-node) \texttt{SHELL281} mesh, quantifying hole-rim stress convergence and rigorously separating converged stresses from 90$^\circ$ clamped--free corner singularities.
-    \item \textbf{Asymmetric Mindlin-PINN formulation:} By embedding reduced bending stiffness ($D_{\mathrm{eff}} = D - B^2/A$), neutral-axis shift ($z_0 = B/A$), dual-surface bending stress ratios, Hooke's law, and Rayleigh static--modal coupling across 320 unlabeled collocation plates, the PINN accurately predicts five coupled static and dynamic responses using only 288 training plates—and retains strong accuracy with as few as 30--60 plates.
-    \item \textbf{2D Mindlin-PDE field reconstruction and live-verified optimization:} Two-field Mindlin-PDE PINNs reconstruct full-field static deflection and Mode-1 vibration shapes from 15\% sparse nodes, while the trained parametric PINN screens 5,000 graded designs in 0.67~s with live ANSYS re-verification of Pareto-optimal candidates.
+    \item \textbf{Uniform FE benchmark across four layups.} Homogeneous Al/PE-Wax (Model~A), symmetric graded Al/PE-Wax (Model~B1), symmetric graded $\mathrm{Al/Al_2O_3}$ (Model~B2), and asymmetric $\mathrm{Al_2O_3}$/graded-core/Al (Model~C) plates are modelled under identical meshing and reaction-balance checks, yielding 1,440 verified static--modal solves plus 240 verified Model~C buckling solves across multiple boundary conditions and thickness ratios.
+    \item \textbf{Full-BC 0.5~mm mesh audit.} The Fine-24 dataset mesh is audited on the 22-layer asymmetric plate against a uniform 0.5~mm mesh (41,571 elements, 125,621 nodes) across all six edge supports (and in uniaxial buckling on SSSS and CCCC), cleanly separating converged hole-rim stresses from the linear-elastic singularity at $90^\circ$ clamped--free corners.
+    \item \textbf{Multi-output Mindlin-PINN for asymmetric plates.} Analytical section integrals ($D_{\mathrm{eff}} = D - B^2/A$, $S_{\mathrm{eff}}$, $\bar{m}$, and $z_0 = B/A$) form log-space priors, while unsupervised residuals enforce Hooke's law, dual-surface stress asymmetry, and Rayleigh static--modal consistency across 320 collocation plates. Trained on 288 plates, the surrogate predicts five coupled targets simultaneously.
+    \item \textbf{2D field reconstruction and live-verified Pareto screening.} A two-field 2D Mindlin-PDE PINN recovers static deflection and Mode-1 fields from $15\%$ sparse nodal samples, and the parametric surrogate screens 5,000 graded panels in 0.67~s with every Pareto pick verified live in ANSYS.
+    \item \textbf{0.5~mm buckling and forced dynamics with regime-matched PINNs.} The 125,621-node Model~C mesh is solved for prestressed uniaxial buckling (SSSS, CCCC) and Mode-Superposition forced vibration (uniform harmonic FRF, sudden step transient, and off-centre multi-mode point load), then matched with three verified PINNs: a Buckling Mindlin-PINN with an aspect-ratio-invariant vibration--buckling residual, a Transfer-Function Harmonic PINN that predicts unseen damping ratios without peak blurring, and a zero-data Hard-IC Transient ODE-PINN.
 \end{enumerate}
 
-The remainder of this paper is organized as follows. Section~\ref{sec:formulation} details the through-thickness material grading laws, asymmetric constitutive integrals, finite element discretization, and Mindlin-PINN architecture. Section~\ref{sec:validation} presents the 0.5~mm mesh-convergence and equilibrium verification study. Section~\ref{sec:results} analyzes the cross-material physics, PINN versus ANN benchmarks, 2D PDE field reconstructions, and multi-objective optimization results. Section~\ref{sec:conclusion} summarizes the key findings.
+The remainder of the report is organised into four sections and an appendix. Section~\ref{sec:math} presents the material grading laws, asymmetric section integrals, ANSYS \texttt{SHELL281} static, modal, buckling, and forced-vibration formulations, and all four PINN architectures. Section~\ref{sec:validation} reports the 0.5~mm mesh audit and benchmarks the solver and baseline ANN against Singh et~al.~\cite{singh2024} and Nguyen et~al.~\cite{nguyen2015}. Section~\ref{sec:results} analyses the four layups, asymmetric grading behaviour, PINN versus ANN accuracy, 2D PDE reconstruction, live-verified Pareto screening, 0.5~mm uniaxial buckling, 0.5~mm forced vibration, and the verified buckling and forced-dynamics PINNs. Section~\ref{sec:conclusions} summarises the findings and remaining scope, and Appendix~\ref{app:code} provides the benchmark validation scripts.
 
-%% =========================================================================
-\section{Mathematical formulation and methodology}
-\label{sec:formulation}
+% ==============================================================================
+% SECTION 2: MATHEMATICAL FORMULATION
+% ==============================================================================
+\section{Mathematical formulation}
+\label{sec:math}
 
-\subsection{Symmetric and asymmetric sandwich plate configurations}
-\label{sec:layup}
+\subsection{Sandwich layups and material grading}
+\label{sec:layups}
 
-Consider a rectangular sandwich plate of length $a$, width $b$, and total thickness $h$ containing a central circular cut-out of diameter $D$ (radius $r = D/2$), defined in Cartesian coordinates $(x,y,z)$ with $z \in [-h/2, +h/2]$ measured from the geometric mid-plane (Fig.~\ref{fig:schematics}). Six standard thickness configurations—denoted (101), (212), (111), (121), (161), and (181)—govern the core thickness fraction $c_f = t_c / h \in \{0.00, 0.20, 0.333, 0.50, 0.75, 0.80\}$, with layer interfaces located at $t_1 = -h/2$, $t_2 = -t_c/2$, $t_3 = +t_c/2$, and $t_4 = +h/2$. Constituents and baseline elastic properties are listed in Table~\ref{tab:materials}.
+Each plate is $a \times b$ in plan, $h$ thick, and has a central circular hole of diameter $D = 2r$ (Fig.~\ref{fig:schematics}). The thickness coordinate $z \in [-h/2, +h/2]$ is measured from the mid-plane, so the layer interfaces sit at $t_1 = -h/2$, $t_2 = -t_c/2$, $t_3 = +t_c/2$, and $t_4 = +h/2$. The parametric datasets use the six standard configurations (101), (212), (111), (121), (161), and (181), which give core thickness fractions $c_f = t_c/h$ of 0.00, 0.20, 0.333, 0.50, 0.75, and 0.80. The common baseline plate used for the mesh audit and the comparisons in Sections~\ref{sec:mesh_conv}, \ref{sec:baseline}, \ref{sec:asym_sweep}, \ref{sec:buckling}, \ref{sec:forced_vib}, and \ref{sec:pinn_buck_dyn} has a $60\%$ core instead ($c_f = 0.60$, a (131) stack with 1~mm skins and a 3~mm core on a 5~mm plate). Table~\ref{tab:materials} lists the constituent properties.
 
-\begin{figure*}[t]
+\begin{figure}[!htbp]
     \centering
-    \includegraphics[width=\textwidth]{paper_figures/fig01_plate_schematics.png}
-    \caption{Schematic representation of (a) symmetric SFGM layups (Models~A, B1, and B2) with fixed mid-plane neutral axis ($z_0=0$), (b) the continuous Type-B asymmetric FGM-core layup (Model~C) with upward-shifted neutral axis ($z_0 = B/A > 0$), and (c) the six investigated boundary conditions with central circular cut-out.}
+    \includegraphics[width=0.98\textwidth]{paper_figures/fig01_plate_schematics.png}
+    \caption{Plate architectures and edge restraints considered in this work: (a) symmetric layups (Models~A, B1, and B2) with mid-plane neutral axis ($z_0 = 0$), (b) asymmetric Model~C with pure $\mathrm{Al_2O_3}$ top face, 20-sublayer graded core, pure Al bottom face, and upward neutral-axis shift ($z_0 = B/A > 0$), and (c) the six boundary conditions with central circular cut-out.}
     \label{fig:schematics}
-\end{figure*}
+\end{figure}
 
-\begin{table}[t]
+\begin{table}[!htbp]
     \centering
-    \caption{Constituent material properties adopted for symmetric and asymmetric sandwich plate models.}
+    \caption{Elastic and mass properties of the sandwich constituents.}
     \label{tab:materials}
-    \footnotesize
-    \begin{tabular}{@{}lccc@{}}
+    \small
+    \begin{tabular}{lccc}
         \toprule
-        Material & $E$ (GPa) & $\nu$ & $\rho$ ($\mathrm{kg/m^3}$) \\
+        Constituent & $E$ (GPa) & $\nu$ & $\rho$ ($\mathrm{kg/m^3}$) \\
         \midrule
         Aluminium (Al) & 70.0 & 0.30 & 2707 \\
         Alumina ($\mathrm{Al_2O_3}$) & 380.0 & 0.30 & 3800 \\
@@ -96,24 +169,24 @@ Consider a rectangular sandwich plate of length $a$, width $b$, and total thickn
     \end{tabular}
 \end{table}
 
-\textbf{Symmetric FGM face-sheet models (Models~B1 and B2):} The core ($z \in [t_2, t_3]$) is homogeneous (PE-Wax in Model~B1; $\mathrm{Al_2O_3}$ in Model~B2), while the bottom and top face sheets grade continuously from pure Al at the outer surfaces ($z = \pm h/2$) to the core material at the interfaces ($z = t_2, t_3$)~\cite{singh2024}:
+In the symmetric graded plates (Models~B1 and B2) the core, $z \in [t_2, t_3]$, is uniform: PE-Wax in Model~B1 and $\mathrm{Al_2O_3}$ in Model~B2. Both skins change gradually from pure aluminium at the outer surfaces ($z = \pm h/2$) to the core material at the inner interfaces~\cite{singh2024}:
 \begin{equation}
     P(z) = P_{\mathrm{Al}} + \left(P_{\mathrm{core}} - P_{\mathrm{Al}}\right) V_{\mathrm{sym}}(z),
     \label{eq:sym_prop}
 \end{equation}
-where $P \in \{E, \nu, \rho\}$ and the symmetric volume fraction is
+where $P \in \{E, \nu, \rho\}$ and
 \begin{equation}
     V_{\mathrm{sym}}(z) =
     \begin{cases}
-        \left(\dfrac{z - t_1}{t_2 - t_1}\right)^n, & z \in [t_1, t_2] \text{ (bottom face)}, \\[8pt]
-        1, & z \in [t_2, t_3] \text{ (homogeneous core)}, \\[4pt]
-        \left(\dfrac{t_4 - z}{t_4 - t_3}\right)^n, & z \in [t_3, t_4] \text{ (top face)}.
+        \left(\dfrac{z - t_1}{t_2 - t_1}\right)^n, & z \in [t_1, t_2], \\[10pt]
+        1, & z \in [t_2, t_3], \\[6pt]
+        \left(\dfrac{t_4 - z}{t_4 - t_3}\right)^n, & z \in [t_3, t_4].
     \end{cases}
     \label{eq:sym_vol}
 \end{equation}
-Model~A represents the classical homogeneous baseline with pure Al skins ($V=0$) bonded to a uniform PE-Wax core ($V=1$).
+Model~A is the ungraded reference, with pure aluminium skins ($V = 0$) bonded to a uniform PE-Wax core ($V = 1$).
 
-\textbf{Asymmetric FGM-core model (Model~C):} To achieve a continuous metal-to-ceramic transition without interfacial stiffness jumps, the bottom face ($z \in [t_1, t_2]$) is pure isotropic Al, the top face ($z \in [t_3, t_4]$) is pure isotropic $\mathrm{Al_2O_3}$, and the middle core ($z \in [t_2, t_3]$) grades smoothly from Al to $\mathrm{Al_2O_3}$ via
+In asymmetric Model~C, the bottom face ($z \in [t_1, t_2]$) is pure Al and the top face ($z \in [t_3, t_4]$) is pure $\mathrm{Al_2O_3}$. The core between them ($z \in [t_2, t_3]$) changes gradually from Al to $\mathrm{Al_2O_3}$, so there is no jump in stiffness at either interface:
 \begin{equation}
     P(z) = P_{\mathrm{Al}} + \left(P_{\mathrm{Cer}} - P_{\mathrm{Al}}\right) V_{\mathrm{Cer}}(z),
     \label{eq:asym_prop}
@@ -121,71 +194,90 @@ Model~A represents the classical homogeneous baseline with pure Al skins ($V=0$)
 \begin{equation}
     V_{\mathrm{Cer}}(z) =
     \begin{cases}
-        0, & z \in [t_1, t_2] \text{ (bottom pure Al face)}, \\[4pt]
-        \left(\dfrac{z - t_2}{t_3 - t_2}\right)^n, & z \in [t_2, t_3] \text{ (graded core)}, \\[8pt]
-        1, & z \in [t_3, t_4] \text{ (top pure $\mathrm{Al_2O_3}$ face)}.
+        0, & z \in [t_1, t_2], \\[6pt]
+        \left(\dfrac{z - t_2}{t_3 - t_2}\right)^n, & z \in [t_2, t_3], \\[10pt]
+        1, & z \in [t_3, t_4].
     \end{cases}
     \label{eq:asym_vol}
 \end{equation}
-Fig.~\ref{fig:ez_profiles} illustrates the continuous through-thickness variation of $E(z)$ across all six plate configurations and power-law exponents $n \in [0.2, 10.0]$. Increasing $n$ shifts the graded core toward Al-rich compliance, whereas decreasing $n$ concentrates ceramic stiffness toward the lower interface.
+Fig.~\ref{fig:Ez_profiles} shows the resulting modulus $E(z)$ through the thickness of Model~C for all six configurations and for $n$ between 0.2 and 10.0. Configuration (101) has no core ($t_2 = t_3 = 0$) and is simply an $\mathrm{Al/Al_2O_3}$ bilayer, while in (181) the grading spans $80\%$ of the thickness. A larger $n$ makes the core more metal-rich; a smaller $n$ carries ceramic stiffness further down toward the bottom face.
 
-\begin{figure*}[t]
+\begin{figure}[!htbp]
     \centering
-    \includegraphics[width=0.95\textwidth]{paper_figures/fig02_Ez_profiles_6configs.png}
-    \caption{Continuous through-thickness Young's modulus variation $E(z)$ for the asymmetric Model~C sandwich across configurations (101), (212), (111), (121), (161), and (181) for power-law indices $n \in [0.2, 10.0]$.}
-    \label{fig:ez_profiles}
-\end{figure*}
+    \includegraphics[width=0.96\textwidth]{paper_figures/fig02_Ez_profiles_6configs.png}
+    \caption{Through-thickness Young's modulus profiles $E(z)$ for asymmetric Model~C across configurations (101), (212), (111), (121), (161), and (181) for power-law indices $n \in [0.2, 10.0]$.}
+    \label{fig:Ez_profiles}
+\end{figure}
 
-\subsection{First-order shear deformation kinematics and shifted neutral axis}
+\subsection{Shear-deformable kinematics and shifted neutral axis}
 \label{sec:kinematics}
 
-Following Reissner--Mindlin first-order shear deformation theory (FSDT)~\cite{reissner1945,mindlin1951}, the displacement field at distance $z$ from the reference mid-plane is expressed as
-\begin{equation}
-    \begin{aligned}
-        u(x,y,z,t) &= u_0(x,y,t) + z\,\theta_x(x,y,t), \\
-        v(x,y,z,t) &= v_0(x,y,t) + z\,\theta_y(x,y,t), \\
-        w(x,y,z,t) &= w_0(x,y,t),
-    \end{aligned}
+With Reissner--Mindlin first-order shear deformation theory (FSDT)~\cite{reissner1945,mindlin1951}, the displacements through the thickness are
+\begin{align}
+    u(x,y,z,t) &= u_0(x,y,t) + z\,\theta_x(x,y,t), \nonumber \\
+    v(x,y,z,t) &= v_0(x,y,t) + z\,\theta_y(x,y,t), \nonumber \\
+    w(x,y,z,t) &= w_0(x,y,t),
     \label{eq:fsdt}
-\end{equation}
-where $(u_0, v_0, w_0)$ are mid-plane translations and $(\theta_x, \theta_y)$ are cross-sectional rotations. Integrating the plane-stress reduced stiffness $Q(z) = E(z)/[1 - \nu(z)^2]$, shear modulus $G(z) = E(z)/[2(1+\nu(z))]$, and density $\rho(z)$ through the thickness yields the extensional ($A$), bending--extension coupling ($B$), flexural ($D$), effective shear ($S_{\mathrm{eff}}$), and areal mass ($\bar{m}$) section constants:
+\end{align}
+where $(u_0, v_0, w_0)$ are the mid-plane displacements and $(\theta_x, \theta_y)$ are the rotations of the normal. Integrating the plane-stress stiffness $Q(z) = E(z)/[1 - \nu(z)^2]$ and the density $\rho(z)$ over the thickness gives the extensional, coupling, and bending stiffnesses $(A, B, D)$ and the areal mass $\bar{m}$. For the transverse shear stiffness $S_{\mathrm{eff}}$, the shear modulus $G(z) = E(z)/[2(1 + \nu(z))]$ is averaged in series (a harmonic average) rather than summed directly, because the layers carry shear one after another; this lets a very soft core such as PE-Wax govern the shear compliance, as it does in practice:
 \begin{equation}
-    (A, B, D) = \int_{-h/2}^{+h/2} \frac{E(z)}{1-\nu(z)^2}\,(1, z, z^2)\,dz,
-    \label{eq:ABD}
+    (A, B, D) = \int_{-h/2}^{+h/2} \frac{E(z)}{1 - \nu(z)^2}\,(1, z, z^2)\,dz,
+    \label{eq:abd}
 \end{equation}
 \begin{equation}
-    S_{\mathrm{eff}} = \frac{5}{6}\,h^2 \left[\int_{-h/2}^{+h/2} \frac{dz}{G(z)}\right]^{-1}, \qquad \bar{m} = \int_{-h/2}^{+h/2} \rho(z)\,dz.
-    \label{eq:Sm}
+    S_{\mathrm{eff}} = \frac{5}{6}\,h^2 \left(\int_{-h/2}^{+h/2} \frac{dz}{G(z)}\right)^{-1}, \qquad
+    \bar{m} = \int_{-h/2}^{+h/2} \rho(z)\,dz.
+    \label{eq:seff_mass}
 \end{equation}
 
-For symmetric plates (Models~A, B1, B2), $E(z) = E(-z)$ forces $B = 0$ and locks the neutral axis at $z_0 = 0$. In asymmetric Model~C, the 5.43$\times$ modulus contrast between $\mathrm{Al_2O_3}$ and Al produces $B > 0$, pulling the physical neutral surface upward toward the ceramic face by
+In a symmetric plate $E(z) = E(-z)$, so $B = 0$ and the neutral axis stays on the mid-plane ($z_0 = 0$). In Model~C the ceramic is 5.43 times stiffer than aluminium, which makes $B$ positive. The neutral plane therefore moves up toward the ceramic face by $z_0$, and the effective bending stiffness drops to
 \begin{equation}
     z_0 = \frac{B}{A}, \qquad D_{\mathrm{eff}} = D - \frac{B^2}{A}.
-    \label{eq:z0_deff}
+    \label{eq:neutral_axis}
 \end{equation}
-Consequently, under pure flexural curvature $\kappa$, the top ceramic and bottom aluminium surface stresses exhibit a deterministic neutral-axis asymmetry ratio:
+The ceramic face now sits closer to the neutral plane ($z_{\mathrm{top}} = h/2 - z_0$) than the aluminium face does ($z_{\mathrm{bot}} = h/2 + z_0$), yet its modulus is much higher. Under pure bending this fixes the ratio of the two surface stresses:
 \begin{equation}
-    \frac{\sigma_{\mathrm{top}}}{\sigma_{\mathrm{bot}}} = \frac{E_{\mathrm{Cer}}\,(h/2 - z_0)}{E_{\mathrm{Al}}\,(h/2 + z_0)},
+    \frac{\sigma_{\mathrm{top}}}{\sigma_{\mathrm{bot}}} = \frac{E_{\mathrm{Cer}}\,(h/2 - z_0)}{E_{\mathrm{Al}}\,(h/2 + z_0)}.
     \label{eq:stress_ratio}
 \end{equation}
-while peak elastic strain occurs on the more compliant bottom Al face ($\varepsilon_{\max} \approx \sigma_{\mathrm{bot}}/E_{\mathrm{Al}}$) because $(h/2 + z_0) > (h/2 - z_0)$.
+Peak strain, on the other hand, occurs on the bottom aluminium face ($\varepsilon_{\max} \approx \sigma_{\mathrm{bot}}/E_{\mathrm{Al}}$), since $z_{\mathrm{bot}} > z_{\mathrm{top}}$.
 
-\subsection{Finite element implementation in ANSYS MAPDL}
+\subsection{Finite element modelling in ANSYS MAPDL}
 \label{sec:fea}
 
-All 1,440 parametric plates and validation benchmarks are modeled automatically in ANSYS Mechanical APDL via Python (\texttt{ansys.mapdl.core}) using eight-node quadratic shear-deformable \texttt{SHELL281} elements with six degrees of freedom per node ($u_x, u_y, u_z, \theta_x, \theta_y, \theta_z$). Continuous FGM gradation is discretized through layered shell sections (\texttt{SECDATA} with three thickness integration points per sub-layer and \texttt{SECOFFSET,MID}): 18 sub-layers for Models~B1 and B2 (8 per graded face + 2 core) and 22 sub-layers for Model~C (1 bottom Al + 20 graded core + 1 top $\mathrm{Al_2O_3}$).
+Every plate was built and solved by script in ANSYS Mechanical APDL through PyMAPDL (\texttt{ansys.mapdl.core}), using eight-node quadratic \texttt{SHELL281} elements with six degrees of freedom per node ($u_x, u_y, u_z, \theta_x, \theta_y, \theta_z$). The grading was represented with layered shell sections (\texttt{SECDATA}, three integration points per sub-layer, mid-plane reference \texttt{SECOFFSET,MID}). Models~B1 and B2 use 18 sub-layers (8 in each graded skin and 2 in the core), and Model~C uses 22 (one Al skin, 20 graded core layers, and one $\mathrm{Al_2O_3}$ skin).
 
-Every plate undergoes a two-step solve: (i) Block Lanczos modal analysis solving $[K]\{\phi\} = \omega^2[M]\{\phi\}$ to extract fundamental and higher frequencies ($f_1, f_2, f_3$) and Mode-1 nodal eigenvectors; and (ii) linear static bending under a uniformly distributed transverse load ($F_z = 500$~N for Models~A/B1 and 1,000~N for ceramic-rich Models~B2/C) applied as equivalent pressure $p = F_z / (ab - \pi r^2)$ over the net area. Exact static force equilibrium ($\sum F_z = F_{\mathrm{applied}}$) is audited programmatically on every simulation via \texttt{FSUM}. Boundary conditions arrest displacements and rotations along each edge according to: Clamped (C): $u_x=u_y=u_z=\theta_x=\theta_y=\theta_z=0$; Simply supported (S): $u_y=u_z=\theta_x=0$ on $x=0,a$ and $u_x=u_z=\theta_y=0$ on $y=0,b$; and Free (F): unconstrained.
+Across the dataset and 0.5~mm validation phases, four linear structural solvers are executed on the same finite element formulation:
+\begin{itemize}
+    \item \textbf{Free vibration (Modal).} The Block Lanczos solver ($[\mathbf{K}]\{\phi\} = \omega^2 [\mathbf{M}]\{\phi\}$) extracts the natural frequencies and mode shapes (first three modes across the Fine-24 datasets; first 20 modes on the 0.5~mm Model~C mesh).
+    \item \textbf{Static bending.} A uniform pressure $p = F_z / (ab - \pi r^2)$ acts on the net perforated area ($F_z = 500$~N for Models~A, B1, and the four-model baseline; $F_z = 1,000$~N for Models~B2 and C). Total vertical reaction equilibrium is checked with \texttt{FSUM} after every solve.
+    \item \textbf{Linear eigenvalue buckling.} All prior solid-model and element pressures are cleared (\texttt{LSCLEAR,ALL}; \texttt{SFEDELE}) before running a prestressed static step (\texttt{PSTRES,ON}) under a consistent uniaxial compressive edge load $N_{\mathrm{ref}} = 1000$~N/m (\texttt{SFL,PRES}) along $x = a$, with $u_x = 0$ at $x = 0$ and $u_y = 0$ at corner $(0,0)$. The geometric stiffness matrix $[\mathbf{K}_G]$ then enters the Block Lanczos buckling eigenproblem
+    \begin{equation}
+        \left([\mathbf{K}] + \lambda_i [\mathbf{K}_G]\right)\{\psi_i\} = \{\mathbf{0}\}, \qquad N_{\mathrm{cr},i} = \lambda_i\,N_{\mathrm{ref}}.
+        \label{eq:buckling_eig}
+    \end{equation}
+    \item \textbf{Damped forced vibration (Mode Superposition).} Solving the coupled damped equation of motion
+    \begin{equation}
+        [\mathbf{M}]\{\ddot{\mathbf{u}}\} + [\mathbf{C}]\{\dot{\mathbf{u}}\} + [\mathbf{K}]\{\mathbf{u}\} = \{\mathbf{F}(t)\}
+        \label{eq:forced_eom}
+    \end{equation}
+    directly on 125,621 nodes across hundreds of frequencies or time steps is computationally prohibitive. Instead, modal coordinates $\{q_m(t)\}$ from the first $M = 20$ Block Lanczos modes decouple Eq.~\eqref{eq:forced_eom} via Mode Superposition (\texttt{HROPT,MSUP} for steady-state harmonic sweeps and \texttt{TRNOPT,MSUP} for time-domain step loading) with uniform modal damping ratios $\zeta \in \{1\%, 2\%, 5\%\}$ (\texttt{DMPRAT}):
+    \begin{equation}
+        \ddot{q}_m + 2\zeta\omega_m \dot{q}_m + \omega_m^2 q_m = \{\phi_m\}^T \{\mathbf{F}(t)\}, \qquad m = 1, \dots, 20.
+        \label{eq:msup_modal}
+    \end{equation}
+\end{itemize}
+For static, modal, and forced-vibration solves, edge conditions are clamped (C: all six DOFs fixed), simply supported (S: $u_y = u_z = \theta_x = 0$ on $x = 0, a$ and $u_x = u_z = \theta_y = 0$ on $y = 0, b$), and free (F: no restraint). For uniaxial buckling, in-plane translation $u_x$ on $x = a$ and Poisson expansion $(u_x, u_y)$ on $y = 0, b$ remain unrestrained while out-of-plane deflection and bending rotations follow SSSS ($u_z = \theta_x = 0$ on $x = 0,a$; $u_z = \theta_y = 0$ on $y = 0,b$) or CCCC ($u_z = \theta_x = \theta_y = \theta_z = 0$ on all four edges).
 
-\subsection{Mindlin-PINN architecture and physics loss}
+\subsection{Mindlin-PINN formulations for bending, buckling, and forced dynamics}
 \label{sec:pinn}
 
-Standard black-box ANNs map raw dimensions directly to structural outputs and struggle to extrapolate across steep stiffness and boundary-condition transitions when training data are scarce. Our Mindlin-PINN (Fig.~\ref{fig:pinn_arch}) instead predicts log-space multiplicative residuals over analytical Mindlin--Reissner scaling priors $\mathbf{y}_{\mathrm{prior}}$ constructed from the exact section integrals ($D_{\mathrm{eff}}, S_{\mathrm{eff}}, \bar{m}, z_0$):
+A plain network trained on raw plate dimensions tends to drift when it has to cover wide changes in thickness, core stiffness, and edge support from only a few hundred examples. The static--modal Mindlin-PINN (Fig.~\ref{fig:pinn_arch}) avoids having to learn basic plate scaling from scratch by predicting a log-space correction to an analytical Mindlin--Reissner estimate:
 \begin{equation}
-    \log \hat{\mathbf{y}}(\mathbf{x}) = \log \mathbf{y}_{\mathrm{prior}}(\mathbf{x}) + \mathcal{N}_{\theta}(\tilde{\mathbf{x}}),
-    \label{eq:pinn_resid}
+    \log \hat{y}(\mathbf{x}) = \log y_{\mathrm{prior}}(\mathbf{x}) + \mathcal{N}_\theta(\tilde{\mathbf{x}}).
+    \label{eq:pinn_res}
 \end{equation}
-where $\mathcal{N}_{\theta}$ is a compact three-hidden-layer residual MLP (64--64--32 neurons with $\tanh$ activations) trained via AdamW with cosine annealing. Using the effective span $L_{\mathrm{eff}} = ab/\sqrt{a^2 + b^2}$, the shear-deformable deflection and frequency priors are
+Here $\mathcal{N}_\theta$ is a network with three hidden layers (64, 64, and 32 neurons, $\tanh$ activation), trained for 1,300 epochs with \texttt{AdamW} and a cosine learning-rate schedule. With the characteristic span $L_{\mathrm{eff}} = ab / \sqrt{a^2 + b^2}$, the deflection and frequency estimates that include shear are
 \begin{equation}
     w_{\mathrm{prior}} = 0.015\,\frac{p L_{\mathrm{eff}}^4}{D_{\mathrm{eff}}} + 0.08\,\frac{p L_{\mathrm{eff}}^2}{S_{\mathrm{eff}}},
     \label{eq:w_prior}
@@ -194,47 +286,85 @@ where $\mathcal{N}_{\theta}$ is a compact three-hidden-layer residual MLP (64--6
     f_{\mathrm{prior}} = \left(\frac{\bar{m} L_{\mathrm{eff}}^4}{9 D_{\mathrm{eff}}} + \frac{\bar{m} L_{\mathrm{eff}}^2}{2 S_{\mathrm{eff}}}\right)^{-1/2}.
     \label{eq:f_prior}
 \end{equation}
-For Model~C, top and bottom bending stress priors explicitly incorporate the shifted neutral-axis lever arms $z_{\mathrm{top}} = h/2 - z_0$ and $z_{\mathrm{bot}} = h/2 + z_0$.
+For Model~C, separate top and bottom stress estimates come from a characteristic moment $M_{\mathrm{char}} = 0.05\,p L_{\mathrm{eff}}^2$ and the shifted lever arms $z_{\mathrm{top}} = h/2 - z_0$ and $z_{\mathrm{bot}} = h/2 + z_0$; the peak-strain estimate starts from $\sigma_{\mathrm{bot,prior}} / E_{\mathrm{Al}}$.
 
-\begin{figure*}[t]
+\begin{figure}[!htbp]
     \centering
-    \includegraphics[width=0.95\textwidth]{paper_figures/fig04_pinn_architecture.png}
-    \caption{Architecture of the Asymmetric Mindlin-PINN fusing exact reduced section integrals ($D_{\mathrm{eff}}, S_{\mathrm{eff}}, z_0$), log-space analytical Mindlin--Reissner priors, and physics-residual enforcement across 320 unlabeled collocation plates.}
+    \includegraphics[width=0.98\textwidth]{paper_figures/fig04_pinn_architecture.png}
+    \caption{Asymmetric Mindlin-PINN workflow combining exact section integrals ($D_{\mathrm{eff}}, S_{\mathrm{eff}}, \bar{m}, z_0$), analytical Mindlin--Reissner priors in log space, and unsupervised physics residuals evaluated on 320 collocation plates.}
     \label{fig:pinn_arch}
-\end{figure*}
+\end{figure}
 
-During training, the total objective combines supervised ANSYS data fidelity with three dimensionless physics residuals evaluated on 320 unlabeled Latin-Hypercube collocation plates covering the full design space:
+Besides the usual mean-squared error against ANSYS, $\mathcal{L}_{\mathrm{data}}$, the static--modal loss penalises three physics residuals on 320 unlabelled Latin-hypercube plates:
 \begin{equation}
     \mathcal{L} = \mathcal{L}_{\mathrm{data}} + \lambda_1 \mathcal{L}_{\mathrm{asym}} + \lambda_2 \mathcal{L}_{\mathrm{Hooke}} + \lambda_3 \mathcal{L}_{\mathrm{Rayleigh}},
-    \label{eq:loss_total}
+    \label{eq:total_loss}
 \end{equation}
-where $\mathcal{L}_{\mathrm{asym}}$ enforces Eq.~\eqref{eq:stress_ratio} in log space on Model~C ($\lambda_1 = 0.15$, omitted on symmetric models), $\mathcal{L}_{\mathrm{Hooke}}$ enforces outer-surface constitutive elasticity $\log \hat{\sigma} = \log E_{\mathrm{outer}} + \log \hat{\varepsilon}$ ($\lambda_2 = 0.15$), and $\mathcal{L}_{\mathrm{Rayleigh}}$ enforces per-BC Rayleigh static--modal energy consistency ($\lambda_3 = 0.05$):
+with $\lambda_1 = 0.15$ (Model~C only), $\lambda_2 = 0.15$, and $\lambda_3 = 0.05$. $\mathcal{L}_{\mathrm{asym}}$ enforces Eq.~\eqref{eq:stress_ratio} in log space, $\mathcal{L}_{\mathrm{Hooke}}$ enforces $\log \hat{\sigma} = \log E_{\mathrm{outer}} + \log \hat{\varepsilon}$, and $\mathcal{L}_{\mathrm{Rayleigh}}$ ties the predicted frequency to the predicted deflection through a trainable energy ratio $k_{\mathrm{BC}}$ for each boundary condition:
 \begin{equation}
-    \mathcal{L}_{\mathrm{Rayleigh}} = \frac{1}{N_c} \sum_{j=1}^{N_c} \left[ \log\!\left(\frac{(2\pi \hat{f}_{1,j})^2 \hat{w}_{\max,j}}{p_j / \bar{m}_j}\right) - \log k_{\mathrm{BC}(j)} \right]^2,
+    \mathcal{L}_{\mathrm{Rayleigh}} = \frac{1}{N_c} \sum_{j=1}^{N_c} \left[ \log\!\left(\frac{(2\pi \hat{f}_{1,j})^2 \hat{w}_{\max,j}}{p_j / \bar{m}_j}\right) - \log k_{\mathrm{BC}(j)} \right]^2.
     \label{eq:rayleigh_loss}
 \end{equation}
-with trainable BC-specific energy constants $k_{\mathrm{BC}}$.
 
-For spatial field reconstruction on perforated plates, a secondary two-field 2D Mindlin-PDE PINN decomposes total transverse deflection into bending and shear fields, $w(x,y) = w_b(x,y) + w_s(x,y)$, and penalizes both the biharmonic bending PDE ($D_{\mathrm{eff}}\nabla^4 w_b = p$) and the transverse shear PDE ($-S_{\mathrm{eff}}\nabla^2 w_s = p$) at interior collocation points outside the circular cut-out, together with the corresponding free-vibration eigenvalue PDE for trainable fundamental frequency $f_1$.
+To test prediction over the whole plate as well, a separate two-field 2D Mindlin-PDE PINN (32--32--32 $\tanh$ network) splits the deflection into bending and shear parts, $w(x,y) = w_b(x,y) + w_s(x,y)$. It enforces $D_{\mathrm{eff}}\nabla^4 w_b = p$ and $-S_{\mathrm{eff}}\nabla^2 w_s = p$ at 220 collocation points outside the hole and, for free vibration, the matching eigenvalue equation with a trainable frequency $f_1$.
 
-%% =========================================================================
-\section{Numerical convergence and ultra-fine 0.5~mm validation}
+Extending PINNs to \textbf{uniaxial buckling}, \textbf{harmonic FRFs}, and \textbf{transient step loading} requires matching each surrogate's structure to its governing operator:
+
+\begin{itemize}
+    \item \textbf{Buckling Mindlin-PINN.} Using the Voigt transverse shear stiffness $S_V = \frac{5}{6}\int_{-h/2}^{h/2} G(z)\,dz$ and rectangular buckling factor $k_{\mathrm{BC}}(a/b)$ (exact minimum over $m \in \{1, 2, 3, 4\}$ for SSSS and smooth Rayleigh--Ritz approximation matching Leissa/Timoshenko for CCCC), the shear-corrected uniaxial buckling prior is
+    \begin{equation}
+        N_{\mathrm{prior}} = \frac{N_{\mathrm{cl}}}{1 + N_{\mathrm{cl}}/S_V}, \qquad N_{\mathrm{cl}} = k_{\mathrm{BC}}(a/b)\,\frac{\pi^2 D_{\mathrm{eff}}}{b^2}.
+        \label{eq:buck_prior}
+    \end{equation}
+    A joint 64--64--32 network predicts log-space residuals $(\delta_N, \delta_f)$ over $(N_{\mathrm{prior}}, f_{1,\mathrm{prior}})$. Because $N_{\mathrm{cr}}$ and $f_1^2$ share the flexural stiffness matrix $[\mathbf{K}]$ while aspect-ratio scaling cancels identically inside the normalized residuals, an unsupervised vibration--buckling invariant is enforced across 320 unlabelled collocation plates:
+    \begin{equation}
+        \mathcal{L}_{\mathrm{vib\text{-}buck}} = \frac{1}{N_c} \sum_{j=1}^{N_c} \left[\left(\delta_{N,j} - 2\delta_{f,j}\right) - \left(c_{\mathrm{BC}(j)} + d_{\mathrm{BC}(j)}\left(\frac{D_j}{\min(a_j,b_j)}\right)^2\right)\right]^2.
+        \label{eq:vib_buck_inv}
+    \end{equation}
+    \item \textbf{Transfer-Function Harmonic PINN.} Standard MLPs blur narrow low-damping resonance peaks because of spectral bias. Instead, the complex modal transfer function is embedded directly inside the forward pass:
+    \begin{equation}
+        H(f, \zeta) = c_{\mathrm{res}} + \sum_{m=1}^{M} \frac{\alpha_m}{1 - (f/\hat{f}_m)^2 + i\,2\zeta\,(f/\hat{f}_m)}, \qquad \hat{f}_m = f_{m,\mathrm{prior}}\,e^{\Delta_m},
+        \label{eq:harm_tf_pinn}
+    \end{equation}
+    where $f_{m,\mathrm{prior}}$ are intact 22-layer FSDT natural frequencies, $\alpha_m$ are modal static compliance weights (constrained strictly positive via softplus for passive driving-point FRFs), and a static-asymptote penalty enforces $|\sum_m \alpha_m + c_{\mathrm{res}}| = w_{\mathrm{stat}}$. Once fitted on two damping ratios ($\zeta = 1\%, 5\%$), Eq.~\eqref{eq:harm_tf_pinn} evaluates any unseen damping ratio $\zeta$ analytically.
+    \item \textbf{Pure-Physics Hard-IC Transient ODE-PINN.} Writing dimensionless time $\tau = \omega_1 t$ and normalized deflection $y(\tau,\zeta) = w(t,\zeta)/w_{\mathrm{stat}}$, the sudden step-load response obeys $y'' + 2\zeta y' + y = 1$ with $y(0) = y'(0) = 0$. A compact 48--48 $\tanh$ network equipped with harmonic features $(\sin\tau, \cos\tau, \sin 2\tau, \tau\zeta)$ enforces the rest initial conditions identically via the hard-IC envelope
+    \begin{equation}
+        \hat{y}(\tau, \zeta) = \left(1 - e^{-\tau}\right)^2 \left[1 + \mathcal{N}_\theta(\tau, \zeta)\right],
+        \label{eq:trans_ode_pinn}
+    \end{equation}
+    and is trained purely by minimizing the causally weighted ODE residual via \texttt{Adam} + \texttt{L-BFGS} using zero ANSYS transient training points.
+\end{itemize}
+
+% ==============================================================================
+% SECTION 3: CONVERGENCE AND VALIDATION
+% ==============================================================================
+\section{Convergence and validation}
 \label{sec:validation}
 
-To establish an optimal balance between high-resolution accuracy and parametric dataset throughput, a structured \emph{Fine-24} meshing standard is defined: global element size $\min(a,b)/24$ paired with explicit circular cut-out seeding of 48 quadratic elements (12 per quarter-arc) around the hole rim. For the baseline $100 \times 100 \times 5$~mm plate ($c_f = 0.60$, $D = 20$~mm, $n = 2.0$, $F_z = 500$~N), Fine-24 generates 1,104 \texttt{SHELL281} elements (3,456 nodes) and solves in $\sim$5.2~s per plate.
+\subsection{Mesh convergence}
+\label{sec:mesh_conv}
 
-Model~C is validated across all six boundary conditions against a uniform \textbf{0.5~mm ultra-fine mesh} containing \textbf{41,571 \texttt{SHELL281} elements and 125,621 nodes} (128 quadratic elements around the hole rim, requiring 28.8~min across all six BCs). Table~\ref{tab:mesh_audit} and Fig.~\ref{fig:mesh_conv} summarize the direct comparison.
+A dataset of 1,440 ANSYS runs needs a mesh that resolves the stress around the hole without taking minutes per plate. The mesh used here, called Fine-24, sets the element size to $\min(a,b)/24$ and seeds 48 quadratic elements around the hole (12 on each quarter-arc). On the $100 \times 100 \times 5$~mm baseline ($c_f = 0.60$, $D = 20$~mm, $n = 2.0$, $F_z = 500$~N) it has 1,104 \texttt{SHELL281} elements and 3,456 nodes, and both the modal and static solves finish in about 5.2~s.
 
-\begin{table*}[t]
+To test Fine-24 on the 22-layer asymmetric plate, the same plate was meshed uniformly at 0.5~mm (128 elements around the hole), giving 41,571 \texttt{SHELL281} elements and 125,621 nodes, and solved for all six boundary conditions. With the mesh built once and reused, the six cases took 28.8~min in total (168.2 to 383.8~s each; 291.7~s for SSSS, about 56 times slower per solve than Fine-24). Fig.~\ref{fig:mesh_conv} and Table~\ref{tab:mesh_audit} compare the two meshes.
+
+\begin{figure}[!htbp]
     \centering
-    \caption{Mesh-independence audit of Model~C asymmetric baseline ($100\times 100\times 5$~mm, Core~60\%, $D=20$~mm, $n=2.0$, 500~N): Fine-24 (1,104 elements / 3,456 nodes) versus 0.5~mm ultra-fine reference (41,571 elements / 125,621 nodes).}
+    \includegraphics[width=0.96\textwidth]{paper_figures/fig03_mesh_convergence_0p5mm.png}
+    \caption{Fine-24 versus 0.5~mm (125,621-node) verification for asymmetric Model~C across all six boundary conditions: (a) fundamental frequency agreement within $0.007\%$ and (b) top-surface stress comparison showing convergence on closed BCs and corner singularity growth on CFCF and CFFF.}
+    \label{fig:mesh_conv}
+\end{figure}
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Mesh-independence audit of asymmetric Model~C ($100 \times 100 \times 5$~mm, Core $60\%$, $D = 20$~mm, $n = 2.0$, 500~N): Fine-24 (1,104 elements, 3,456 nodes) versus 0.5~mm ultra-fine mesh (41,571 elements, 125,621 nodes). $\Delta (\%) = (\text{Fine-24} - 0.5\text{ mm}) / 0.5\text{ mm} \times 100$. $^*$Sharp $90^\circ$ clamped--free corner stress singularity in linear shell theory; global $f_1$ and $w_{\max}$ remain matched within $0.007\%$.}
     \label{tab:mesh_audit}
-    \footnotesize
-    \begin{tabular}{@{}lcccccccccc@{}}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{lrrrrrrrrrr}
         \toprule
-        \multirow{2}{*}{BC} & \multicolumn{2}{c}{$f_1$ (Hz)} & \multicolumn{2}{c}{$w_{\max}$ (mm)} & \multicolumn{2}{c}{Top $\mathrm{Al_2O_3}$ $\sigma$ (MPa)} & \multicolumn{2}{c}{Bot Al $\sigma$ (MPa)} & \multicolumn{2}{c}{Fine-24 Error vs. 0.5~mm} \\
-        \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7} \cmidrule(lr){8-9} \cmidrule(lr){10-11}
-         & Fine-24 & 0.5~mm & Fine-24 & 0.5~mm & Fine-24 & 0.5~mm & Fine-24 & 0.5~mm & $\Delta f_1$ (\%) & $\Delta \sigma_{\mathrm{top}}$ (\%) \\
+        & \multicolumn{2}{c}{$f_1$ (Hz)} & \multicolumn{2}{c}{$w_{\max}$ (mm)} & \multicolumn{2}{c}{Top $\sigma$ (MPa)} & \multicolumn{2}{c}{Bot $\sigma$ (MPa)} & & \\
+        \cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7} \cmidrule(lr){8-9}
+        BC & Fine-24 & 0.5~mm & Fine-24 & 0.5~mm & Fine-24 & 0.5~mm & Fine-24 & 0.5~mm & $\Delta f_1$ (\%) & $\Delta \sigma_{\mathrm{top}}$ (\%) \\
         \midrule
         CCCC & 5844.37 & 5844.37 & 0.00420 & 0.00420 & 9.228 & 9.239 & 3.542 & 3.546 & $+0.000$ & $-0.119$ \\
         SCSC & 4669.85 & 4669.84 & 0.00657 & 0.00657 & 12.764 & 12.778 & 4.899 & 4.904 & $+0.000$ & $-0.110$ \\
@@ -243,44 +373,79 @@ Model~C is validated across all six boundary conditions against a uniform \textb
         CFCF & 3588.35 & 3588.11 & 0.00916 & 0.00916 & 16.210 & 25.392$^*$ & 6.221 & 9.165$^*$ & $+0.007$ & $-36.161^*$ \\
         CFFF & 562.74 & 562.72 & 0.40358 & 0.40360 & 95.273 & 117.521$^*$ & 36.565 & 42.094$^*$ & $+0.004$ & $-18.931^*$ \\
         \bottomrule
-        \multicolumn{11}{l}{\scriptsize $^*$Localized 90$^\circ$ clamped--free corner stress singularity in linear shell theory; global $f_1$ and $w_{\max}$ remain converged within 0.007\%.}
-    \end{tabular}
-\end{table*}
+    \end{tabular}%
+    }
+\end{table}
 
-\begin{figure*}[t]
+The comparison gives four checks:
+\begin{itemize}
+    \item \textbf{Force balance.} The vertical reaction equals 500.00~N in all six 0.5~mm runs. It also equals 500.00~N (Models~A and B1) or 1,000.00~N (Models~B2 and C) in every one of the 1,440 Fine-24 runs, with no failed or missing rows.
+    \item \textbf{Symmetry and stiffness order.} On the square plate, SCSC and CSCS give identical results (4669.84~Hz, 0.00657~mm, 12.778/4.904~MPa), and the frequencies fall in the expected order of restraint: $\text{CCCC} > \text{SCSC} > \text{CFCF} > \text{SSSS} > \text{CFFF}$.
+    \item \textbf{Neutral-axis stress ratio.} At $n = 2.0$, $z_0 = +0.878$~mm and Eq.~\eqref{eq:stress_ratio} gives $\sigma_{\mathrm{top}}/\sigma_{\mathrm{bot}} = 2.607$. On the 0.5~mm mesh ANSYS returns 2.605 to 2.606 on all four closed boundaries (CCCC, SCSC, CSCS, and SSSS).
+    \item \textbf{Convergence and corner singularities.} Frequency and deflection agree within $0.000\%$--$0.007\%$ on all six boundary conditions, and hole-rim stresses on the closed boundaries agree within $0.50\%$. On CFCF and CFFF the peak stress climbs at the $90^\circ$ corner where a clamped edge meets a free one. Linear shell theory predicts a singularity there ($\sigma \to \infty$ as the corner element shrinks), so the jump is not a sign of poor convergence; $f_1$ and $w_{\max}$ on the same plates still agree within $0.007\%$.
+\end{itemize}
+
+\subsection{Benchmark validation against the reference study}
+\label{sec:benchmark}
+
+Before any new geometry was modelled, the ANSYS workflow was checked against the porous $\mathrm{Al/Al_2O_3}$ sandwich plates of Singh et~al.~\cite{singh2024}, in which a ceramic core sits between two power-law graded face sheets. The plates were rebuilt with \texttt{SHELL281} elements at $a/h = 10$, with each graded face split into 10 to 12 sub-layers and the porosity law of the reference work~\cite{singh2024,gupta2018}.
+
+The reference study takes its frequency parameter from Singh and Harsha~\cite{singh2019}, but its Eq.~(21), read as printed, scales $\omega$ by $h$ alone and does not give the values in its own tables. The form used by Nguyen et~al.~\cite{nguyen2015}, $\bar{\omega} = \omega\,(a^2/h)\sqrt{\rho_0 / E_0}$ with $E_0 = 1$~GPa and $\rho_0 = 1~\mathrm{kg/m^3}$, was used instead. On the (111) CCCC plate at $n = 0.5$, refining the mesh from $8 \times 8$ to $20 \times 20$ changed $\bar{\omega}$ by only $0.004\%$ between $12 \times 12$ and $20 \times 20$. The benchmark cases of Table~\ref{tab:validation} were then solved on a $16 \times 16$ mesh, and the 300-sample dataset on $12 \times 12$, close to the $11 \times 11$ mesh at which the reference model converged.
+
+\begin{table}[!htbp]
     \centering
-    \includegraphics[width=0.95\textwidth]{paper_figures/fig03_mesh_convergence_0p5mm.png}
-    \caption{Validation of the Fine-24 mesh against the 125,621-node 0.5~mm reference across all six boundary conditions for Model~C: (a) fundamental frequency agreement (max error 0.007\%) and (b) top-surface stress convergence highlighting the 90$^\circ$ clamped--free corner singularity on \texttt{CFCF} and \texttt{CFFF}.}
-    \label{fig:mesh_conv}
-\end{figure*}
+    \caption{Validation of the present ANSYS \texttt{SHELL281} model against the reference solutions ($\mathrm{Al/Al_2O_3}$, $a/h = 10$, intact plates without porosity). $\text{Error (\%)} = |\text{Present} - \text{Reference}| / \text{Reference} \times 100$.}
+    \label{tab:validation}
+    \small
+    \begin{tabular}{cccrrlr}
+        \toprule
+        Config & BC & $n$ & Present ANSYS $\bar{\omega}$ & Reference $\bar{\omega}$ & Source of reference value & Error (\%) \\
+        \midrule
+        (111) & SSSS & 0.0 & 1.8244 & 1.8245 & Nguyen et~al.~\cite{nguyen2015} & 0.01 \\
+        (111) & CCCC & 0.5 & 2.6379 & 2.5700 & Singh et~al.~\cite{singh2024}, Fig.~4 & 2.64 \\
+        (111) & CCCC & 5.0 & 1.8425 & 1.8000 & Singh et~al.~\cite{singh2024}, Fig.~4 & 2.36 \\
+        (101) & CCCC & 0.0 & 3.1124 & 3.1564 & Singh et~al.~\cite{singh2024}, Table~3 & 1.39 \\
+        (101) & CCCC & 10.0 & 1.6021 & 1.7201 & Singh et~al.~\cite{singh2024}, Table~3 & 6.86 \\
+        (101) & CCCC & 100.0 & 1.5836 & 1.6204 & Singh et~al.~\cite{singh2024}, Table~3 & 2.27 \\
+        (111) & CCCC & 10.0 & 1.7511 & 2.0235 & Singh et~al.~\cite{singh2024}, Table~3 & 13.46 \\
+        (161) & CCCC & 10.0 & 2.4813 & 2.7014 & Singh et~al.~\cite{singh2024}, Table~3 & 8.15 \\
+        (181) & CCCC & 10.0 & 2.6000 & 2.8095 & Singh et~al.~\cite{singh2024}, Table~3 & 7.46 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
 
-Four physical verification checks are satisfied simultaneously:
-\begin{enumerate}
-    \item \textbf{Exact static equilibrium:} Summed vertical boundary reactions equal exactly $500.00$~N (0.00\% error) on all six 0.5~mm cases and $500.00$~N / $1000.00$~N across all 1,440 Fine-24 dataset simulations, with zero missing records.
-    \item \textbf{Square-plate symmetry and constraint ordering:} \texttt{SCSC} and \texttt{CSCS} yield identical frequencies (4669.84~Hz), deflections (0.00657~mm), and stresses (12.778/4.904~MPa), and stiffness follows the strict physical hierarchy $\texttt{CCCC} > \texttt{SCSC} > \texttt{CFCF} > \texttt{SSSS} > \texttt{CFFF}$.
-    \item \textbf{Neutral-axis stress ratio:} Substituting $z_0 = +0.878$~mm ($n=2.0$) into Eq.~\eqref{eq:stress_ratio} predicts $\sigma_{\mathrm{top}}/\sigma_{\mathrm{bot}} = 2.607$; the 0.5~mm ANSYS solution delivers $2.606$ on \texttt{CCCC}, \texttt{SCSC}, \texttt{CSCS}, and \texttt{SSSS}.
-    \item \textbf{Mesh convergence and corner singularities:} Global frequency and static deflection agree within $0.000\%$--$0.007\%$ across every boundary condition, and peak hole-rim stresses on closed boundaries agree within $-0.11\%$ to $-0.49\%$. On \texttt{CFCF} and \texttt{CFFF}, refining the sharp 90$^\circ$ clamped--free corner from 4.17~mm to 0.5~mm amplifies the known theoretical corner stress singularity ($\sigma \to \infty$ as element size $\to 0$) without affecting global deformation or vibration modes.
-\end{enumerate}
+Table~\ref{tab:validation} sets the present values beside the published ones. For the fully ceramic plate under SSSS, the result matches the exact value of Nguyen et~al.~\cite{nguyen2015} to within $0.01\%$. The (111) CCCC points read from Fig.~4 of Singh et~al.~\cite{singh2024} agree within $2.7\%$, and their Table~3 entries for (101) CCCC at $n = 0$ and $n = 100$ within $2.3\%$. The $n = 10$ entries of Singh et~al.'s Table~3 are where the two disagree most: the present frequencies are $6.9\%$ to $13.5\%$ lower in every case. Part of this is expected. \texttt{SHELL281} follows first-order shear theory while the reference uses a trigonometric higher-order theory, and a stack of discrete sub-layers only approximates a steep power-law profile. The reference table also has some scatter of its own, since its intact (111) SSSS value at $n = 0$ (1.6305) is $10.6\%$ below the exact value of 1.8245 that the present model reproduces.
 
-%% =========================================================================
+The surrogate side was checked too. The 6--5--10--5--1 network of the reference study, trained with the same \texttt{StandardScaler} preprocessing and 70/20/10 split on 300 Latin-hypercube ANSYS runs, reached $R^2 = 0.9975$, a $1.36\%$ mean absolute percentage error, and a mean squared error of 0.000885 on unseen plates. Singh et~al.~\cite{singh2024} report $R^2 = 0.977$ from 24,000 samples over a wider design space, so the two numbers are not a like-for-like contest, but they show that the pipeline reproduces the reference behaviour. With the solver, mesh, and surrogate confirmed, the same workflow was carried over to the PE-Wax and asymmetric plates studied in the rest of this report.
+
+% ==============================================================================
+% SECTION 4: RESULTS AND DISCUSSION
+% ==============================================================================
 \section{Results and discussion}
 \label{sec:results}
 
-\subsection{Cross-material comparison across four sandwich architectures}
-\label{sec:cross_material}
+\subsection{Baseline comparison across the four sandwich layups}
+\label{sec:baseline}
 
-Table~\ref{tab:cross_mat} and Fig.~\ref{fig:cross_mat} compare all four sandwich models at identical baseline geometry ($100\times 100\times 5$~mm, Core~60\%, $D=20$~mm, $n=2.0$, $F_z=500$~N) across all six boundary conditions. Replacing the compliant PE-Wax core (Models~A and B1) with stiff $\mathrm{Al_2O_3}$ (Models~B2 and C) raises the fundamental frequency on \texttt{CCCC} from 2300.8--2485.5~Hz to 5844.4--6487.2~Hz and reduces static deflection by more than an order of magnitude (from 0.0445~mm to 0.00307--0.00420~mm).
+Fig.~\ref{fig:cross_mat} and Table~\ref{tab:baseline} compare the four layups on the same perforated $100 \times 100 \times 5$~mm plate ($c_f = 0.60$, $D = 20$~mm, $n = 2.0$, 500~N). Replacing the soft PE-Wax core (Models~A and B1) with $\mathrm{Al_2O_3}$ (Models~B2 and C) lifts the CCCC frequency from 2300.8--2485.5~Hz to 5844.4--6487.2~Hz and cuts the deflection roughly tenfold, from 0.0445~mm to 0.00307--0.00420~mm. One result runs the other way. Under CFFF (cantilever) support, grading the skins toward PE-Wax (Model~B1) slightly lowers $f_1$ compared with Model~A (403.34 against 414.18~Hz) and increases the tip deflection (1.714 against 1.381~mm), because the graded skins lose outer-fibre stiffness faster than they lose mass.
 
-\begin{table*}[t]
+\begin{figure}[!htbp]
     \centering
-    \caption{Unified cross-material baseline comparison across all six boundary conditions ($100\times 100\times 5$~mm, Core~60\%, $D=20$~mm, $n=2.0$, 500~N uniform load).}
-    \label{tab:cross_mat}
-    \footnotesize
-    \begin{tabular}{@{}lcccccccc@{}}
+    \includegraphics[width=0.96\textwidth]{paper_figures/fig06_cross_material_4models.png}
+    \caption{Cross-material comparison across all six boundary conditions for Models~A, B1, B2, and C ($100 \times 100 \times 5$~mm, Core $60\%$, $D = 20$~mm, $n = 2.0$, 500~N): (a) fundamental frequency $f_1$ and (b) maximum static deflection $w_{\max}$ on a log scale.}
+    \label{fig:cross_mat}
+\end{figure}
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Common-geometry baseline comparison across all four sandwich architectures ($100 \times 100 \times 5$~mm, Core $60\%$, $D = 20$~mm, $n = 2.0$, 500~N uniform load).}
+    \label{tab:baseline}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{lrrrrrrrr}
         \toprule
-        \multirow{2}{*}{BC} & \multicolumn{4}{c}{Fundamental Frequency $f_1$ (Hz)} & \multicolumn{4}{c}{Max Static Deflection $w_{\max}$ (mm)} \\
+        & \multicolumn{4}{c}{Fundamental frequency $f_1$ (Hz)} & \multicolumn{4}{c}{Max static deflection $w_{\max}$ (mm)} \\
         \cmidrule(lr){2-5} \cmidrule(lr){6-9}
-         & Model~A & Model~B1 & Model~B2 & Model~C (0.5~mm) & Model~A & Model~B1 & Model~B2 & Model~C (0.5~mm) \\
+        BC & Model~A & Model~B1 & Model~B2 & Model~C (0.5~mm) & Model~A & Model~B1 & Model~B2 & Model~C (0.5~mm) \\
         \midrule
         CCCC & 2300.82 & 2485.55 & 6487.21 & 5844.37 & 0.04447 & 0.04530 & 0.00307 & 0.00420 \\
         SCSC & 2062.41 & 2184.80 & 5176.32 & 4669.84 & 0.05720 & 0.06056 & 0.00481 & 0.00657 \\
@@ -289,32 +454,32 @@ Table~\ref{tab:cross_mat} and Fig.~\ref{fig:cross_mat} compare all four sandwich
         CFCF & 1542.96 & 1654.87 & 3974.93 & 3588.11 & 0.08955 & 0.09206 & 0.00669 & 0.00916 \\
         CFFF & 414.18 & 403.34 & 620.88 & 562.72 & 1.38071 & 1.71387 & 0.29726 & 0.40360 \\
         \bottomrule
-    \end{tabular}
-\end{table*}
+    \end{tabular}%
+    }
+\end{table}
 
-\begin{figure*}[t]
+The two ceramic plates show a clear trade between mass and stiffness. At $n = 2.0$ symmetric Model~B2, with its solid ceramic core, has an areal mass of $17.54~\mathrm{kg/m^2}$, while asymmetric Model~C has $15.72~\mathrm{kg/m^2}$. Model~C is therefore $10.4\%$ lighter and still keeps $90.5\%$ of Model~B2's SSSS frequency (3143.12 against 3472.43~Hz). The $9.5\%$ loss in frequency comes from the bending--extension coupling term $-B^2/A$ in Eq.~\eqref{eq:neutral_axis}, which makes an asymmetric stack less stiff in bending than a symmetric one with the same amount of ceramic.
+
+\subsection{Power-law grading and dual-surface stress asymmetry in Model~C}
+\label{sec:asym_sweep}
+
+Fig.~\ref{fig:nsweep} and Table~\ref{tab:nsweep} show how the grading exponent $n$ changes Model~C under SSSS support ($100 \times 100 \times 5$~mm, $60\%$ core, $D = 20$~mm, 500~N). Going from $n = 0$ (core full of ceramic) to $n = 100$ (core almost all aluminium) lowers $D_{\mathrm{eff}}$ from 2693.1 to $1553.2~\mathrm{N\cdot m}$ and raises the deflection from 0.00877 to 0.01535~mm. Over the same range the neutral plane rises from $z_0 = +0.390$~mm to a peak of $+0.974$~mm near $n = 10$, almost a fifth of the plate thickness, and then eases back to $+0.942$~mm at $n = 100$.
+
+\begin{figure}[!htbp]
     \centering
-    \includegraphics[width=0.95\textwidth]{paper_figures/fig06_cross_material_4models.png}
-    \caption{Cross-material structural comparison across all six boundary conditions for Models~A, B1, B2, and C ($100\times 100\times 5$~mm, Core~60\%, $D=20$~mm, $n=2.0$, 500~N): (a) fundamental frequency $f_1$ and (b) maximum static deflection $w_{\max}$.}
-    \label{fig:cross_mat}
-\end{figure*}
+    \includegraphics[width=0.96\textwidth]{paper_figures/fig07_modelC_n_sweep_dual_stress.png}
+    \caption{Model~C response against power-law exponent $n$ (SSSS, $100 \times 100 \times 5$~mm, Core $60\%$, $D = 20$~mm, 500~N): (a) fundamental frequency $f_1$ and upward shift of the neutral axis $z_0$, and (b) top $\mathrm{Al_2O_3}$ versus bottom Al peak von Mises stresses.}
+    \label{fig:nsweep}
+\end{figure}
 
-Comparing symmetric Model~B2 against asymmetric Model~C reveals an important engineering trade-off: at $n=2.0$, Model~C has an areal mass of $15.72~\mathrm{kg/m^2}$—10.4\% lighter than symmetric Model~B2 ($17.54~\mathrm{kg/m^2}$)—while retaining 90.5\% of its fundamental frequency on \texttt{SSSS} (3143.12~Hz vs. 3472.43~Hz). The 9.5\% frequency reduction stems directly from the bending--extension coupling stiffness penalty $-B^2/A$ in Eq.~\eqref{eq:z0_deff}.
-
-\subsection{Asymmetric power-law gradation and dual-surface stress mechanics}
-\label{sec:asym_physics}
-
-Table~\ref{tab:n_sweep} and Fig.~\ref{fig:n_sweep} detail the effect of varying the power-law exponent $n$ from $0$ to $100$ on the asymmetric Model~C baseline under \texttt{SSSS}. As $n$ increases, the graded core transitions from ceramic-rich to aluminium-rich, driving $D_{\mathrm{eff}}$ downward from 2693.1~N$\cdot$m ($n=0$) to 1553.2~N$\cdot$m ($n=100$). Simultaneously, the neutral axis migrates upward from $z_0 = +0.390$~mm to a peak of $+0.974$~mm at $n=10$ (19.5\% of total plate thickness).
-
-\begin{table}[t]
+\begin{table}[!htbp]
     \centering
-    \caption{Effect of power-law exponent $n$ on neutral-axis shift $z_0$, reduced stiffness $D_{\mathrm{eff}}$, vibration frequency, deflection, and dual-surface peak stresses in Model~C (\texttt{SSSS}, $100\times 100\times 5$~mm, Core~60\%, $D=20$~mm, 500~N).}
-    \label{tab:n_sweep}
-    \scriptsize
-    \begin{tabular}{@{}cccccccc@{}}
+    \caption{Influence of power-law exponent $n$ on neutral-axis shift $z_0$, reduced stiffness $D_{\mathrm{eff}}$, areal mass $\bar{m}$, frequency, deflection, and outer-surface stresses in Model~C (SSSS, $100 \times 100 \times 5$~mm, Core $60\%$, $D = 20$~mm, 500~N).}
+    \label{tab:nsweep}
+    \small
+    \begin{tabular}{rrrrrrrr}
         \toprule
-        $n$ & $z_0$ & $D_{\mathrm{eff}}$ & $\bar{m}$ & $f_1$ & $w_{\max}$ & $\sigma_{\mathrm{top}}$ & $\sigma_{\mathrm{bot}}$ \\
-         & (mm) & (N$\cdot$m) & ($\mathrm{kg/m^2}$) & (Hz) & (mm) & (MPa) & (MPa) \\
+        $n$ & $z_0$ (mm) & $D_{\mathrm{eff}}$ ($\mathrm{N\cdot m}$) & $\bar{m}$ ($\mathrm{kg/m^2}$) & $f_1$ (Hz) & $w_{\max}$ (mm) & $\sigma_{\mathrm{top}}$ (MPa) & $\sigma_{\mathrm{bot}}$ (MPa) \\
         \midrule
         0.0 & $+0.390$ & 2693.1 & 17.91 & 3739.44 & 0.00877 & 14.002 & 3.533 \\
         0.5 & $+0.628$ & 2120.1 & 16.82 & 3423.43 & 0.01114 & 15.775 & 4.857 \\
@@ -327,184 +492,891 @@ Table~\ref{tab:n_sweep} and Fig.~\ref{fig:n_sweep} detail the effect of varying 
     \end{tabular}
 \end{table}
 
-\begin{figure*}[t]
-    \centering
-    \includegraphics[width=0.95\textwidth]{paper_figures/fig07_modelC_n_sweep_dual_stress.png}
-    \caption{Asymmetric Model~C response versus power-law index $n$ (\texttt{SSSS}, $100\times 100\times 5$~mm, Core~60\%, $D=20$~mm, 500~N): (a) fundamental frequency $f_1$ and upward neutral-axis shift $z_0$, and (b) pronounced 2.6$\times$ top-to-bottom stress asymmetry between the $\mathrm{Al_2O_3}$ and Al outer faces.}
-    \label{fig:n_sweep}
-\end{figure*}
+In a single-layer FGM plate $f_1$ falls steadily as $n$ grows. Model~C behaves differently: its frequency reaches a shallow minimum near $n = 5.0$ (3097.92~Hz) and then creeps back up to 3120.18~Hz at $n = 100$. The two outer faces stay 1~mm thick whatever $n$ is, so once the core is mostly metal ($n > 5$) $D_{\mathrm{eff}}$ hardly changes, while the areal mass $\bar{m}$ keeps falling from 15.17 to $14.64~\mathrm{kg/m^2}$; the ratio $\sqrt{D_{\mathrm{eff}}/\bar{m}}$ therefore rises a little. Across the whole range, the peak von Mises stress in the top $\mathrm{Al_2O_3}$ skin is 2.4 to 4.0 times that in the bottom Al skin. Fig.~\ref{fig:ansys3d} shows the 22-layer section with the 0.5~mm deflection and surface stress contours; on both skins the peak stress sits on the rim of the hole.
 
-Interestingly, $f_1$ reaches a shallow minimum near $n = 5.0$ (3097.92~Hz) and recovers slightly to 3120.18~Hz at $n = 100$ because areal mass $\bar{m}$ continues dropping faster than $D_{\mathrm{eff}}$ once the core becomes predominantly aluminium. Across all $n$, peak von Mises stress on the stiff top $\mathrm{Al_2O_3}$ face is 2.4--4.0$\times$ higher than on the bottom Al face, as visualized directly in the 3D 0.5~mm ANSYS contours in Fig.~\ref{fig:ansys_3d}.
-
-\begin{figure*}[t]
+\begin{figure}[!htbp]
     \centering
-    \begin{subfigure}[b]{0.47\textwidth}
+    \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{paper_figures/fig12a_ansys_22layer_stack.png}
-        \caption{22-layer asymmetric shell section (\texttt{SECPLOT,1})}
+        \caption{22-layer asymmetric shell stack (ANSYS \texttt{SLIST}, $z_0 = +0.878$~mm)}
     \end{subfigure}
     \hfill
-    \begin{subfigure}[b]{0.47\textwidth}
+    \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{paper_figures/fig12b_ansys_0p5mm_deflection.png}
-        \caption{0.5~mm 3D static deflection ($w_{\max} = 0.01411$~mm)}
+        \caption{0.5~mm static deflection ($w_{\max} = 0.01411$~mm)}
     \end{subfigure}
-    \\[6pt]
-    \begin{subfigure}[b]{0.47\textwidth}
+    \vspace{6pt}
+    \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{paper_figures/fig12c_ansys_0p5mm_top_stress.png}
-        \caption{0.5~mm top $\mathrm{Al_2O_3}$ stress (peak $17.392$~MPa)}
+        \caption{0.5~mm top $\mathrm{Al_2O_3}$ stress (peak 17.392~MPa)}
     \end{subfigure}
     \hfill
-    \begin{subfigure}[b]{0.47\textwidth}
+    \begin{subfigure}[b]{0.48\textwidth}
         \centering
         \includegraphics[width=\textwidth]{paper_figures/fig12d_ansys_0p5mm_bot_stress.png}
-        \caption{0.5~mm bottom Al stress (peak $6.674$~MPa)}
+        \caption{0.5~mm bottom Al stress (peak 6.674~MPa)}
     \end{subfigure}
-    \caption{Three-dimensional ANSYS \texttt{SHELL281} results for asymmetric Model~C ($100\times 100\times 5$~mm, Core~60\%, $D=20$~mm, $n=2.0$, \texttt{SSSS}, 500~N) discretized with 41,571 elements and 125,621 nodes at 0.5~mm uniform mesh resolution.}
-    \label{fig:ansys_3d}
-\end{figure*}
+    \caption{Three-dimensional ANSYS \texttt{SHELL281} contours for asymmetric Model~C ($100 \times 100 \times 5$~mm, Core $60\%$, $D = 20$~mm, $n = 2.0$, SSSS, 500~N) solved on the 41,571-element (125,621-node) 0.5~mm mesh.}
+    \label{fig:ansys3d}
+\end{figure}
 
-\subsection{Mindlin-PINN versus plain ANN benchmarks across 1,440 plates}
-\label{sec:pinn_bench}
+Fig.~\ref{fig:mode_shapes} shows the first three 3D free-vibration mode shapes of the same Model~C baseline plate solved on the 0.5~mm mesh. Mode~1 ($f_1 = 3143.12$~Hz) is the fundamental symmetric $(1,1)$ bending mode ($-2.58\%$ below the intact 22-layer FSDT value of 3226.43~Hz), whereas Modes~2 and~3 share the identical natural frequency ($f_2 = f_3 = 7733.01$~Hz, $-3.38\%$ vs.\ intact 8003.13~Hz) as a degenerate orthogonal pair around the central cut-out. Mode~4 $(2,2)$ occurs at $f_4 = 12267.67$~Hz ($-3.45\%$ vs.\ intact 12706.60~Hz).
 
-Each of the four Fine-24 datasets comprises 360 Latin-Hypercube plates balanced across all six boundary conditions (60 per BC), split using stratified sampling into 288 training plates and 72 unseen test plates. To quantify data efficiency, both Plain ANN and Mindlin-PINN models are evaluated at $N_{\mathrm{train}} \in \{30, 60, 120, 288\}$. Table~\ref{tab:pinn_master} and Fig.~\ref{fig:sparse_curves} summarize the full benchmark across all four models.
-
-\begin{table*}[t]
+\begin{figure}[!htbp]
     \centering
-    \caption{Unified Mindlin-PINN versus Plain ANN benchmark across all four Fine-24 datasets (360 real ANSYS plates per model; 72 unseen test plates).}
-    \label{tab:pinn_master}
-    \footnotesize
-    \begin{tabular}{@{}lcccccc@{}}
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{paper_figures/fig13_modelC_0p5mm_mode1.png}
+        \caption{Mode~1 ($f_1 = 3143.12$~Hz)}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{paper_figures/fig13_modelC_0p5mm_mode2.png}
+        \caption{Mode~2 ($f_2 = 7733.01$~Hz)}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.32\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{paper_figures/fig13_modelC_0p5mm_mode3.png}
+        \caption{Mode~3 ($f_3 = 7733.01$~Hz)}
+    \end{subfigure}
+    \caption{First three 3D ANSYS \texttt{SHELL281} free-vibration mode shapes of asymmetric Model~C ($100 \times 100 \times 5$~mm, Core $60\%$, $D = 20$~mm, $n = 2.0$, SSSS) solved on the 0.5~mm (125,621-node) mesh; Mode~4 occurs at $f_4 = 12267.67$~Hz.}
+    \label{fig:mode_shapes}
+\end{figure}
+
+\subsection{Surrogate accuracy: Mindlin-PINN against plain ANN}
+\label{sec:surrogate}
+
+Each Fine-24 dataset holds 360 Latin-hypercube plates, 60 for each boundary condition, split by stratified sampling into 288 training plates and 72 unseen test plates. A plain ANN (the same 64--64--32 $\tanh$ network, trained only on standardised log-targets) and the Mindlin-PINN were both trained with $N_{\mathrm{train}} \in \{30, 60, 120, 288\}$ plates. Fig.~\ref{fig:learning_curves} and Table~\ref{tab:pinn_vs_ann} give the results.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.94\textwidth]{paper_figures/fig05_sparse_data_comparison.png}
+    \caption{Learning curves comparing unseen-test mean MAPE (\%) of the Plain ANN and Mindlin-PINN across $N_{\mathrm{train}} \in \{30, 60, 120, 288\}$ for (a) Model~A, (b) Model~B1, (c) Model~B2, and (d) asymmetric Model~C.}
+    \label{fig:learning_curves}
+\end{figure}
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Mindlin-PINN versus Plain ANN accuracy and inference speed across all four Fine-24 datasets (360 ANSYS plates per model; evaluated on 72 unseen test plates).}
+    \label{tab:pinn_vs_ann}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{lcccccc}
         \toprule
-        \multirow{2}{*}{Model (360 Fine-24 Plates)} & \multicolumn{2}{c}{Sparse $N_{\mathrm{train}}=30$ ($R^2$)} & \multicolumn{2}{c}{Full $N_{\mathrm{train}}=288$ ($R^2$ / MAPE)} & \multirow{2}{*}{PINN Inference (72 plates)} & \multirow{2}{*}{Speedup vs. ANSYS} \\
-        \cmidrule(lr){2-3} \cmidrule(lr){4-5}
-         & Plain ANN & Mindlin-PINN & Plain ANN & Mindlin-PINN & & \\
+        Model (360 Fine-24 plates) & Plain ANN $R^2$ & Mindlin-PINN $R^2$ & Plain ANN $R^2$/MAPE & Mindlin-PINN $R^2$/MAPE & PINN time & Speedup \\
+        & (30 train) & (30 train) & (288 train) & (288 train) & (72 plates) & vs.~ANSYS \\
         \midrule
-        Model~A (Homo Al/PE-Wax) & 0.5589 & \textbf{0.8100} & 0.9846 / 8.46\% & \textbf{0.9959 / 6.29\%} & 0.39~ms & 471,097$\times$ \\
-        Model~B1 (Sym FGM Al/PE-Wax) & 0.4546 & \textbf{0.7738} & 0.9128 / 20.15\% & \textbf{0.9857 / 9.61\%} & 0.40~ms & 880,120$\times$ \\
-        Model~B2 (Sym FGM $\mathrm{Al/Al_2O_3}$) & 0.7602 & \textbf{0.9116} & 0.9566 / 9.53\% & \textbf{0.9893 / 7.48\%} & 0.30~ms & 2,091,647$\times$ \\
-        Model~C (Asym $\mathrm{Al_2O_3}$/Core/Al) & 0.8225 & \textbf{0.8775} & 0.9257 / 9.14\% & \textbf{0.9968 / 4.89\%} & 0.29~ms & 1,295,688$\times$ \\
+        Model~A (Homo Al/PE-Wax) & 0.5589 & 0.8100 & 0.9846 / $8.46\%$ & 0.9959 / $6.29\%$ & 0.39~ms & $471{,}097\times$ \\
+        Model~B1 (Sym FGM Al/PE-Wax) & 0.4546 & 0.7738 & 0.9128 / $20.15\%$ & 0.9857 / $9.61\%$ & 0.40~ms & $880{,}120\times$ \\
+        Model~B2 (Sym FGM $\mathrm{Al/Al_2O_3}$) & 0.7602 & 0.9116 & 0.9566 / $9.53\%$ & 0.9893 / $7.48\%$ & 0.30~ms & $2{,}091{,}647\times$ \\
+        Model~C (Asym $\mathrm{Al_2O_3}$/Core/Al) & 0.8225 & 0.8775 & 0.9257 / $9.14\%$ & 0.9968 / $4.89\%$ & 0.29~ms & $1{,}295{,}688\times$ \\
         \bottomrule
-    \end{tabular}
-\end{table*}
+    \end{tabular}%
+    }
+\end{table}
 
-\begin{figure*}[t]
+The biggest gain is on soft-core Model~B1. There, strong core shear leaves the plain ANN stuck at $20.15\%$ MAPE even with all 288 plates, while giving the network $S_{\mathrm{eff}}$ through the analytical estimate more than halves the error to $9.61\%$ ($R^2 = 0.9857$). When data are very scarce ($N_{\mathrm{train}} = 30$, five plates per boundary condition), the PINN raises the mean $R^2$ on all four models, most of all on Model~B1 (0.4546 to 0.7738) and Model~B2 (0.7602 to 0.9116). Model~C at $N_{\mathrm{train}} = 30$ is the one exception in MAPE: the PINN's mean error is slightly higher than the ANN's ($35.85\%$ against $34.61\%$, Fig.~\ref{fig:learning_curves}d) even though its $R^2$ is better (0.8775 against 0.8225), because a five-output network has to fit six boundary-condition constants from five plates each. From 60 plates onward the PINN is clearly ahead, with $16.96\%$ against $26.82\%$ at 60 plates and $4.89\%$ against $9.14\%$ at 288.
+
+Fig.~\ref{fig:parity} and Table~\ref{tab:modelC_targets} split the Model~C test accuracy by output. With the neutral-axis stress ratio of Eq.~\eqref{eq:stress_ratio} built in, the top $\mathrm{Al_2O_3}$ stress reaches $R^2 = 0.9989$ ($4.61\%$ MAPE) and the bottom Al stress $R^2 = 0.9984$ ($4.72\%$ MAPE), and deflection improves from $R^2 = 0.8777$ with the plain ANN to 0.9978. Predicting all 72 test plates takes 0.29~ms on a CPU, against 372.6~s in Fine-24 ANSYS at 5.18~s per plate, a measured speed-up of $1.30 \times 10^6$.
+
+\begin{figure}[!htbp]
     \centering
-    \includegraphics[width=0.92\textwidth]{paper_figures/fig05_sparse_data_comparison.png}
-    \caption{Sparse-data learning curves comparing mean test MAPE (\%) of the Plain ANN against the Mindlin-PINN across $N_{\mathrm{train}} \in \{30, 60, 120, 288\}$ plates for (a) Model~A, (b) Model~B1, (c) Model~B2, and (d) asymmetric Model~C.}
-    \label{fig:sparse_curves}
-\end{figure*}
+    \includegraphics[width=0.98\textwidth]{paper_figures/fig08_modelC_pinn_parity.png}
+    \caption{Unseen test parity plots for the Asymmetric Mindlin-PINN across 72 Fine-24 Model~C panels: fundamental frequency $f_1$, static deflection $w_{\max}$, and dual-surface peak stresses on the top $\mathrm{Al_2O_3}$ and bottom Al skins.}
+    \label{fig:parity}
+\end{figure}
 
-The physics-informed formulation consistently outperforms the purely data-driven ANN across every dataset and sample size. Under extreme data scarcity ($N_{\mathrm{train}} = 30$, only five plates per boundary condition), embedding Mindlin--Reissner priors raises mean $R^2$ from 0.4546 to 0.7738 on soft-core Model~B1 and from 0.7602 to 0.9116 on ceramic-core Model~B2. On full training sets ($N_{\mathrm{train}} = 288$), the PINN cuts mean MAPE by more than half on Model~B1 (20.15\% to 9.61\%) and achieves its highest accuracy on asymmetric Model~C (\textbf{mean $R^2 = 0.9968$}, \textbf{mean MAPE = 4.89\%}).
-
-Per-target unseen test metrics for Model~C are listed in Table~\ref{tab:modelC_targets} and plotted in Fig.~\ref{fig:modelC_parity}. Enforcing the shifted neutral-axis stress ratio (Eq.~\eqref{eq:stress_ratio}) drives top $\mathrm{Al_2O_3}$ stress to $R^2 = 0.9989$ (4.61\% MAPE), bottom Al stress to $R^2 = 0.9984$ (4.72\% MAPE), and peak strain to $R^2 = 0.9985$ (4.64\% MAPE), while evaluating all 72 unseen panels in 0.29~ms compared to 372.6~s in ANSYS—a \textbf{1,295,688$\times$ speedup}.
-
-\begin{table}[t]
+\begin{table}[!htbp]
     \centering
-    \caption{Per-target unseen test performance on asymmetric Model~C (288 train / 72 unseen test Fine-24 panels).}
+    \caption{Per-target unseen test accuracy on asymmetric Model~C (288 training / 72 unseen test Fine-24 panels).}
     \label{tab:modelC_targets}
-    \footnotesize
-    \begin{tabular}{@{}lcccc@{}}
+    \small
+    \begin{tabular}{lrrrr}
         \toprule
-        \multirow{2}{*}{Structural Output} & \multicolumn{2}{c}{$R^2$} & \multicolumn{2}{c}{MAPE (\%)} \\
-        \cmidrule(lr){2-3} \cmidrule(lr){4-5}
-         & Plain ANN & PINN & Plain ANN & PINN \\
+        Structural target & Plain ANN $R^2$ & PINN $R^2$ & Plain ANN MAPE (\%) & PINN MAPE (\%) \\
         \midrule
-        Frequency $f_1$ (Hz) & 0.9885 & \textbf{0.9905} & 5.79 & \textbf{3.58} \\
-        Deflection $w_{\max}$ (mm) & 0.8777 & \textbf{0.9978} & 11.45 & \textbf{6.91} \\
-        Top $\mathrm{Al_2O_3}$ Stress (MPa) & 0.9223 & \textbf{0.9989} & 7.64 & \textbf{4.61} \\
-        Bot Al Stress (MPa) & 0.9220 & \textbf{0.9984} & 10.33 & \textbf{4.72} \\
-        Peak Strain $\varepsilon_{\max}$ & 0.9180 & \textbf{0.9985} & 10.48 & \textbf{4.64} \\
+        Frequency $f_1$ (Hz) & 0.9885 & 0.9905 & 5.79 & 3.58 \\
+        Deflection $w_{\max}$ (mm) & 0.8777 & 0.9978 & 11.45 & 6.91 \\
+        Top $\mathrm{Al_2O_3}$ stress (MPa) & 0.9223 & 0.9989 & 7.64 & 4.61 \\
+        Bot Al stress (MPa) & 0.9220 & 0.9984 & 10.33 & 4.72 \\
+        Peak strain $\varepsilon_{\max}$ & 0.9180 & 0.9985 & 10.48 & 4.64 \\
         \midrule
-        \textbf{Five-Output Mean} & 0.9257 & \textbf{0.9968} & 9.14 & \textbf{4.89} \\
+        \textbf{Five-target mean} & \textbf{0.9257} & \textbf{0.9968} & \textbf{9.14} & \textbf{4.89} \\
         \bottomrule
     \end{tabular}
 \end{table}
 
-\begin{figure*}[t]
-    \centering
-    \includegraphics[width=0.96\textwidth]{paper_figures/fig08_modelC_pinn_parity.png}
-    \caption{Asymmetric Mindlin-PINN unseen test parity across 72 Fine-24 Model~C panels for fundamental frequency $f_1$, static deflection $w_{\max}$, and simultaneous top ($\mathrm{Al_2O_3}$) and bottom (Al) peak stresses.}
-    \label{fig:modelC_parity}
-\end{figure*}
+\subsection{2D Mindlin-PDE field and mode-shape reconstruction}
+\label{sec:pde2d}
 
-\subsection{2D Mindlin-PDE spatial field and mode-shape reconstruction}
-\label{sec:pde_2d}
+Sizing sometimes needs the whole deflection map or mode shape rather than a few peak values, for example when only a handful of sensors or a coarse grid of nodes is available. The two-field 2D Mindlin-PDE PINN was tested on perforated SSSS plates with only $15\%$ of the ANSYS nodes, picked at random, used for supervision:
 
-To verify spatial physics beyond scalar peaks, the two-field 2D Mindlin-PDE PINN was trained on only 15\% randomly sampled ANSYS nodal coordinates on perforated \texttt{SSSS} plates:
 \begin{itemize}
-    \item \textbf{Model~A (3,963 nodes; 594 observed):} Reconstructed the complete static deflection field at $R^2 = 0.9753$ ($\mathrm{RMSE} = 0.00158$~mm), explicitly isolating a 77.6\% transverse core-shear deflection share caused by the compliant PE-Wax core.
-    \item \textbf{Model~B1 (3,571 nodes; 535 observed; Fig.~\ref{fig:pde_B1}):} Achieved $R^2 = 0.9907$ ($\mathrm{RMSE} = 0.00312$~mm, 40.9\% core-shear share) for static deflection and $R^2 = 0.9992$ for the Mode-1 eigenvector, while driving the trainable eigenvalue frequency from a 2730.5~Hz analytical guess down to 1954.1~Hz (true ANSYS: 1712.5~Hz).
-    \item \textbf{Model~C (5,077 nodes; 761 observed; $z_0 = +1.069$~mm; Fig.~\ref{fig:pde_C}):} Using $D_{\mathrm{eff}} = D - B^2/A = 4912.6$~N$\cdot$m, the asymmetric 2D PDE PINN reconstructed all 5,077 nodal static deflections at \textbf{$R^2 = 0.9942$} ($\mathrm{RMSE} = 0.00025$~mm) and the Mode-1 vibration field at \textbf{$R^2 = 0.9983$}.
+    \item \textbf{Model~A} ($114.84 \times 77.74 \times 9.94$~mm, $D = 20.68$~mm; 3,963 nodes, 594 observed). The static PINN recovered the deflection field with $R^2 = 0.9753$ (RMSE 0.00158~mm) and attributed $77.6\%$ of it to transverse shear ($w_s/w$), as expected from the soft PE-Wax core.
+    \item \textbf{Model~B1} ($92.78 \times 101.34 \times 3.97$~mm, Config~111, $n = 3.434$, $D = 19.67$~mm; 3,571 nodes, 535 observed; Fig.~\ref{fig:pde2d}a). The static field reached $R^2 = 0.9907$ (RMSE 0.00312~mm), with the shear share down to $40.9\%$ on this thinner graded plate. In free vibration the network matched the Mode-1 shape with $R^2 = 0.9992$ and moved its frequency from an analytical starting value of 2730.5~Hz to 1954.1~Hz (ANSYS: 1712.5~Hz).
+    \item \textbf{Model~C} ($178.49 \times 91.82 \times 6.95$~mm, Config~161, $n = 1.361$, $z_0 = +1.069$~mm; 5,077 nodes, 761 observed; Fig.~\ref{fig:pde2d}b). With the exact reduced stiffness $D_{\mathrm{eff}} = 4912.6~\mathrm{N\cdot m}$, the static field reached $R^2 = 0.9942$ (RMSE 0.00025~mm) and the Mode-1 shape $R^2 = 0.9983$; the frequency moved from 4664.6~Hz to 3851.4~Hz (ANSYS: 3378.0~Hz).
 \end{itemize}
 
-\begin{figure*}[t]
+\begin{figure}[!htbp]
     \centering
-    \includegraphics[width=0.88\textwidth]{paper_figures/fig09_2D_pde_B1.png}
-    \caption{2D Fine-24 Mindlin-PDE PINN reconstruction of static deflection and Mode-1 vibration shape for symmetric graded Model~B1 trained on 15\% sparse nodal observations (535 of 3,571 nodes).}
-    \label{fig:pde_B1}
-\end{figure*}
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{paper_figures/fig09_2D_pde_B1.png}
+        \caption{Symmetric graded Model~B1 (SSSS, Config~111, $n = 3.434$)}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{paper_figures/fig10_2D_pde_C.png}
+        \caption{Asymmetric Model~C (SSSS, Config~161, $n = 1.361$, $z_0 = +1.069$~mm)}
+    \end{subfigure}
+    \caption{2D Fine-24 Mindlin-PDE PINN reconstruction of static deflection and Mode-1 shapes trained on $15\%$ sparse nodal observations: (a) Model~B1 (535 of 3,571 nodes; $R^2 = 0.9907$ static, 0.9992 Mode-1) and (b) Model~C (761 of 5,077 nodes; $R^2 = 0.9942$ static, 0.9983 Mode-1).}
+    \label{fig:pde2d}
+\end{figure}
 
-\begin{figure*}[t]
+Both eigenvalue runs show the same limitation. The mode shapes match ANSYS almost exactly ($R^2 > 0.998$), but the frequency found without supervision ends up about $14\%$ too high ($+14.11\%$ for Model~B1 and $+14.02\%$ for Model~C). This is consistent with how the 2D residual is set up: points inside the hole are simply left out, the zero-moment and zero-shear conditions on the hole edge are not imposed, and rotary inertia near the hole is ignored. For sizing by frequency, the parametric Mindlin-PINN (Table~\ref{tab:modelC_targets}, $3.58\%$ MAPE on $f_1$) is the tool to use; the 2D PDE-PINN is better suited to quick reconstruction of full-field contours.
+
+\subsection{Multi-objective plate screening and live ANSYS verification}
+\label{sec:pareto}
+
+As a practical test, the trained Fine-24 Model~B1 Mindlin-PINN was used to screen 5,000 graded Al/PE-Wax plates ($100 \times 100$~mm, $D = 20$~mm, $h$ from 4 to 9~mm, $n$ from 0.3 to 30, all six thickness ratios), each assigned SSSS or CCCC support at random, so roughly half fall under each. Scoring all 5,000 took 0.67~s on a CPU; the same sweep in Fine-24 ANSYS, at the measured 4.87~s per plate, would take about 6.8~hours.
+
+Three design limits were applied: deflection $w_{\max} \le 0.06$~mm under 500~N, peak von Mises stress $\sigma_{\max} \le 20$~MPa, and fundamental frequency $f_1 \ge 2200$~Hz. They left 3,815 feasible designs. Fig.~\ref{fig:pareto} plots the SSSS candidates with the feasible region and the mass--frequency Pareto front. Under SSSS the lightest valid plate (Config~101, $h = 5.27$~mm, $n = 0.37$, 72.06~g) sits at the lower-left knee of the feasible region and also has the best frequency-to-mass ratio (30.76~Hz/g predicted, 31.01~Hz/g in the ANSYS check), so minimum mass and best specific frequency point to the same plate. With CCCC edges the lightest valid plate drops to 51.55~g (Config~212, $h = 4.22$~mm, $n = 0.30$), while chasing the highest frequency pushes the thickness to its upper limit ($h = 8.97$~mm, $n = 4.65$, 208.48~g, 7410.0~Hz).
+
+\begin{figure}[!htbp]
     \centering
-    \includegraphics[width=0.88\textwidth]{paper_figures/fig10_2D_pde_C.png}
-    \caption{2D Fine-24 Asymmetric Mindlin-PDE PINN reconstruction of static deflection ($R^2=0.9942$) and Mode-1 vibration shape ($R^2=0.9983$) for Model~C ($z_0=+1.069$~mm) trained on 15\% sparse nodal observations (761 of 5,077 nodes).}
-    \label{fig:pde_C}
-\end{figure*}
-
-\subsection{Multi-objective PINN design optimization with live ANSYS verification}
-\label{sec:opt}
-
-Exploiting sub-millisecond inference, the trained Fine-24 Model~B1 Mindlin-PINN screened \textbf{5,000 candidate graded Al/PE-Wax plates} ($100\times 100$~mm, $D=20$~mm, $h \in [4,9]$~mm, $n \in [0.3, 30]$, across all six layer configurations under \texttt{SSSS} and \texttt{CCCC}) in \textbf{0.67~s}—a sweep requiring roughly 6.5~hours in Fine-24 ANSYS. Subject to strict serviceability constraints ($w_{\max} \le 0.06$~mm, $\sigma_{\max} \le 20$~MPa, $f_1 \ge 2200$~Hz), 3,815 feasible candidates were identified and mapped onto the mass--frequency Pareto front (Fig.~\ref{fig:pareto}).
-
-\begin{figure}[t]
-    \centering
-    \includegraphics[width=\columnwidth]{paper_figures/fig11_pareto_optimization.png}
-    \caption{PINN-driven multi-objective screening of 5,000 graded Al/PE-Wax designs in 0.67~s showing feasible designs, Pareto front, and live Fine-24 ANSYS-verified optima (\texttt{SSSS}).}
+    \includegraphics[width=0.88\textwidth]{paper_figures/fig11_pareto_optimization.png}
+    \caption{Multi-objective screening of 5,000 graded Al/PE-Wax designs in 0.67~s using the Fine-24 Model~B1 Mindlin-PINN (SSSS candidates, feasible region, Pareto front, and live ANSYS-verified optimum).}
     \label{fig:pareto}
 \end{figure}
 
-Table~\ref{tab:opt_verify} reports live Fine-24 ANSYS re-simulations of the top PINN-recommended optimal designs. Every candidate satisfies all structural limits upon live FEA verification, with fundamental frequency errors between \textbf{$-0.82\%$ and $+2.75\%$} and deflection agreement within $0.0002$--$0.0050$~mm.
+Table~\ref{tab:pareto} checks the three selected designs by running each one live in ANSYS on the same Fine-24 mesh. All three still meet every limit. The predicted frequencies are within $-0.82\%$ to $+2.75\%$ of ANSYS, the deflections within 0.0002--0.0050~mm, and the stresses within 0.28--1.63~MPa. The stress predictions are the least precise of the three outputs, but none of the errors changes whether a design passes.
 
-\begin{table*}[t]
+\begin{table}[!htbp]
     \centering
-    \caption{Live Fine-24 ANSYS verification of top PINN-optimal graded Al/PE-Wax sandwich plates selected from 5,000 screened candidates (0.67~s screening time; constraints: $w_{\max} \le 0.06$~mm, $\sigma \le 20$~MPa, $f_1 \ge 2200$~Hz).}
-    \label{tab:opt_verify}
-    \footnotesize
-    \begin{tabular}{@{}lcccccccccc@{}}
+    \caption{Live Fine-24 ANSYS verification of the unique Pareto-optimal graded Al/PE-Wax plates identified from 5,000 PINN-screened candidates (0.67~s total screening time; constraints: $w_{\max} \le 0.06$~mm, $\sigma \le 20$~MPa, $f_1 \ge 2200$~Hz).}
+    \label{tab:pareto}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{lcrrrrrrrrrr}
         \toprule
-        Design Objective & Config & $h$ (mm) & $n$ & Mass (g) & PINN $f_1$ (Hz) & ANSYS $f_1$ (Hz) & $f_1$ Err (\%) & PINN $w$ (mm) & ANSYS $w$ (mm) & ANSYS $\sigma$ (MPa) \\
+        & & & & & \multicolumn{3}{c}{$f_1$ (Hz)} & \multicolumn{2}{c}{$w_{\max}$ (mm)} & \multicolumn{2}{c}{$\sigma$ (MPa)} \\
+        \cmidrule(lr){6-8} \cmidrule(lr){9-10} \cmidrule(lr){11-12}
+        Design objective & Cfg & $h$ (mm) & $n$ & Mass (g) & PINN & ANSYS & Err (\%) & PINN & ANSYS & PINN & ANSYS \\
         \midrule
-        1. Lightest Valid (SSSS) & 101 & 5.27 & 0.37 & 72.06 & 2216.3 & 2234.7 & $-0.82$ & 0.0577 & 0.0588 & 14.05 \\
-        2. Best Freq/Mass (SSSS) & 101 & 5.27 & 0.37 & 72.06 & 2216.3 & 2234.7 & $-0.82$ & 0.0577 & 0.0588 & 14.05 \\
-        3. Lightest Valid (CCCC) & 212 & 4.22 & 0.30 & 51.55 & 2665.6 & 2627.5 & $+1.45$ & 0.0537 & 0.0587 & 11.53 \\
-        4. Max Stiffness (CCCC) & 101 & 8.97 & 4.65 & 208.48 & 7614.0 & 7410.0 & $+2.75$ & 0.0016 & 0.0018 & 1.67 \\
+1. Lightest \& best $f_1/\text{mass}$ (SSSS) & 101 & 5.27 & 0.37 & 72.06 & 2216.3 & 2234.7 & $-0.82$ & 0.0577 & 0.0588 & 12.53 & 14.05 \\
+2. Lightest valid plate (CCCC) & 212 & 4.22 & 0.30 & 51.55 & 2665.6 & 2627.5 & $+1.45$ & 0.0537 & 0.0587 & 9.90 & 11.53 \\
+3. Highest-frequency plate (CCCC) & 101 & 8.97 & 4.65 & 208.48 & 7614.0 & 7410.0 & $+2.75$ & 0.0016 & 0.0018 & 1.95 & 1.67 \\
+        \bottomrule
+    \end{tabular}%
+    }
+\end{table}
+
+\subsection{Uniaxial linear buckling on the 0.5~mm mesh}
+\label{sec:buckling}
+
+To assess in-plane stability where the bending--extension coupling of Model~C acts directly, linear eigenvalue buckling (Eq.~\eqref{eq:buckling_eig}) was solved on the 0.5~mm \texttt{SHELL281} mesh (41,571 elements, 125,621 nodes; $100 \times 100 \times 5$~mm, Core $60\%$, $D = 20$~mm, $n = 2.0$) under both SSSS and CCCC boundary conditions (\texttt{30\_buckling\_modelC\_0p5mm.py}). Prior transverse loads stored in the resumed database were purged completely (\texttt{LSCLEAR,ALL}; \texttt{SFEDELE}) before applying a consistent compressive edge pressure $N_{\mathrm{ref}} = 1000$~N/m along $x = a$.
+
+Static prestress checks verified exact in-plane transfer ($|\sum F_x| = 100.00$~N) and zero transverse load contamination ($|\sum F_z| = 0.0000$~N) for both supports. Because the shell reference plane sits at $z = 0$ while Model~C's physical neutral plane lies at $z_0 = +0.878$~mm, the mid-plane compression generates a coupling moment $M_x = N_{\mathrm{ref}} z_0$ under free-rotation SSSS edges, yielding a pre-buckling deflection of $|w_{\mathrm{pre}}|_{\max} = 0.2226~\mu$m and axial shortening $u_{x,\min} = -0.1372~\mu$m. Clamping all four edges (CCCC) suppresses curvature completely ($|w_{\mathrm{pre}}|_{\max} = 0.0000~\mu$m) and restricts axial shortening to $u_{x,\min} = -0.1195~\mu$m, representing a $+15.9\%$ compliance increase over the intact plane-stress estimate ($-0.1031~\mu$m) due to the $D/a = 0.20$ central hole.
+
+\begin{table}[!htbp]
+    \centering
+    \caption{First four uniaxial linear buckling loads of asymmetric Model~C ($100 \times 100 \times 5$~mm, Core $60\%$, $D = 20$~mm, $n = 2.0$) on the 0.5~mm \texttt{SHELL281} mesh, compared with intact 22-layer FSDT estimates ($D_{\mathrm{eff}} = 1675.73~\mathrm{N\cdot m}$).}
+    \label{tab:buckling_0p5mm}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{lccccccc}
+        \toprule
+        BC & Mode~1 & Mode~2 & Mode~3 & Mode~4 & Mode~1 $F_{\mathrm{cr}}$ & Mode~1 $\bar{N}_{\mathrm{cr}}$ & Mode-1 shift vs. \\
+           & (kN/m) & (kN/m) & (kN/m) & (kN/m) & (kN) & ($N_{\mathrm{cr}}a^2/E_{\mathrm{Al}}h^3$) & intact FSDT \\
+        \midrule
+        SSSS & 5951.70 & 10376.05 & 16628.43 & 22258.10 & 595.17 & 6.8019 & $-9.08\%$ (vs.\ 6545.85) \\
+        CCCC & 14133.73 & 17837.29 & 26358.28 & 29307.46 & 1413.37 & 16.1528 & $-13.18\%$ (vs.\ 16279.89) \\
+        \bottomrule
+    \end{tabular}%
+    }
+\end{table}
+
+Table~\ref{tab:buckling_0p5mm} summarises Modes~1--4 and Fig.~\ref{fig:buckling_modes} displays the first two buckling shapes for each boundary condition. Relative to exact intact 22-layer FSDT buckling loads computed from $D_{\mathrm{eff}} = 1675.73~\mathrm{N\cdot m}$, the central hole cuts the fundamental buckling capacity by $9.08\%$ under SSSS ($5951.70$ vs.\ $6545.85$~kN/m) and by $13.18\%$ under CCCC ($14133.73$ vs.\ $16279.89$~kN/m). Full edge clamping raises the critical load by a factor of $2.375$, tracking the intact FSDT ratio ($2.487$) closely. Unlike free vibration, uniaxial compression breaks $x$--$y$ symmetry and separates higher modes cleanly; on SSSS Mode~2 ($10376.05$~kN/m), the longitudinal nodal line passes directly through the cut-out ($w = 0$) while compressive load redistributes into the stiffer outer strips, lifting Mode~2 slightly ($+3.05\%$) above the intact $(2,1)$ estimate ($10068.87$~kN/m). A parallel Fine-24 check on the identical geometry gave $5951.73$~kN/m ($+0.001\%$) for SSSS and $14131.79$~kN/m ($-0.014\%$) for CCCC, confirming Fine-24 mesh independence for buckling as well.
+
+\begin{figure}[!htbp]
+    \centering
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{paper_figures/fig14_modelC_0p5mm_buckle_SSSS_mode1.png}
+        \caption{SSSS Mode~1 ($N_{\mathrm{cr}} = 5951.70$~kN/m)}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{paper_figures/fig14_modelC_0p5mm_buckle_SSSS_mode2.png}
+        \caption{SSSS Mode~2 ($N_{\mathrm{cr}} = 10376.05$~kN/m)}
+    \end{subfigure}
+    \vspace{6pt}
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{paper_figures/fig14_modelC_0p5mm_buckle_CCCC_mode1.png}
+        \caption{CCCC Mode~1 ($N_{\mathrm{cr}} = 14133.73$~kN/m)}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.48\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{paper_figures/fig14_modelC_0p5mm_buckle_CCCC_mode2.png}
+        \caption{CCCC Mode~2 ($N_{\mathrm{cr}} = 17837.29$~kN/m)}
+    \end{subfigure}
+    \caption{First two 3D ANSYS \texttt{SHELL281} uniaxial buckling mode shapes of asymmetric Model~C ($100 \times 100 \times 5$~mm, Core $60\%$, $D = 20$~mm, $n = 2.0$) on the 0.5~mm mesh under SSSS and CCCC boundary conditions.}
+    \label{fig:buckling_modes}
+\end{figure}
+
+\subsection{Damped forced vibration analysis on the 0.5~mm mesh}
+\label{sec:forced_vib}
+
+Damped dynamic response of the SSSS asymmetric Model~C baseline plate was solved on the 0.5~mm mesh using Mode Superposition (Eq.~\eqref{eq:msup_modal}) over the first 20 Block Lanczos modes ($3143.12$~Hz to $40157.95$~Hz) across three uniform modal damping ratios ($\zeta = 1\%, 2\%, 5\%$). Three load cases were audited: (i) steady-state uniform harmonic pressure (\texttt{31\_harmonic\_modelC\_0p5mm.py}), (ii) sudden transient step pressure (\texttt{32\_transient\_modelC\_0p5mm.py}), and (iii) an off-centre harmonic point force exciting higher antisymmetric modes (\texttt{33\_harmonic\_offcenter\_modelC\_0p5mm.py}). In every case, pre-solve static equilibrium confirmed $|\sum F_z| = 500.00$~N exactly.
+
+\paragraph{Uniform harmonic pressure FRF ($0$--$18$~kHz).}
+A harmonic pressure of amplitude $p_0 = 51621.74$~Pa (500~N over the net $96.86~\mathrm{cm^2}$ area) was swept across $0$--$18$~kHz with fine 5~Hz clustering around $f_1 = 3143.12$~Hz and monitored at peak hole-rim Node~1762 $(57.07, 42.93)$~mm (static $w_{\max} = 14.1140~\mu$m). As reported in Table~\ref{tab:forced_uniform} and Fig.~\ref{fig:harmonic_uniform}, the quasi-static response at 100~Hz settles at $14.132~\mu$m ($+0.13\%$ above static bending, matching the analytical $+0.10\%$ dynamic factor within $0.03\%$), confirming negligible modal truncation error. At Mode~1 resonance, the Dynamic Amplification Factor ($\mathrm{DAF} = |w|_{\max}/w_{\mathrm{stat}}$) reaches 51.19 ($\zeta = 1\%$), 25.59 ($\zeta = 2\%$), and 10.25 ($\zeta = 5\%$). Dividing each ANSYS DAF by the ideal SDOF value $[2\zeta\sqrt{1-\zeta^2}]^{-1}$ yields a constant effective modal participation factor of $\beta_1 = 1.0237$ across all three damping levels, matching intact 22-layer plate theory ($\beta_1 = 1.0251$) within $0.14\%$. Because the uniform pressure is symmetric, antisymmetric Modes~2--5 ($7733.01$, $12267.67$, and $15140.61$~Hz) show zero participation, and the next visible peak occurs at symmetric Mode~6 ($16036.83$~Hz, $18.14~\mu$m at $\zeta = 1\%$).
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Uniform 500~N harmonic FRF and transient step-load forced vibration summary for asymmetric Model~C (0.5~mm mesh, SSSS, hole-rim Node~1762, $w_{\mathrm{stat}} = 14.1140~\mu$m, $f_1 = 3143.12$~Hz).}
+    \label{tab:forced_uniform}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{ccccccccc}
+        \toprule
+        & \multicolumn{4}{c}{Harmonic FRF ($0$--$18$~kHz)} & \multicolumn{4}{c}{Transient step load ($0$--$2.0$~ms, $\Delta t = 5~\mu$s)} \\
+        \cmidrule(lr){2-5} \cmidrule(lr){6-9}
+        $\zeta$ & $w(100\text{ Hz})$ & Peak~1 $f_r$ & Peak~1 $|w|_{\max}$ & DAF & First peak $w_{\max}$ & $t_{\mathrm{pk}}$ & DLF & SDOF DLF \\
+        (\%) & ($\mu$m) & (Hz) & ($\mu$m) & (SDOF ref.) & ($\mu$m) & (ms) & ($w_{\max}/w_{\mathrm{stat}}$) & ref. \\
+        \midrule
+        1.0 & 14.132 & 3143.12 & 722.48 & 51.19 (50.00) & 27.792 & 0.1600 & 1.9691 & 1.9691 \\
+        2.0 & 14.132 & 3143.12 & 361.24 & 25.59 (25.01) & 27.400 & 0.1600 & 1.9414 & 1.9391 \\
+        5.0 & 14.132 & 3138.12 & 144.63 & 10.25 (10.01) & 26.273 & 0.1600 & 1.8615 & 1.8545 \\
+        \bottomrule
+    \end{tabular}%
+    }
+\end{table}
+
+\begin{figure}[!htbp]
+    \centering
+    \begin{subfigure}[b]{0.55\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{paper_figures/fig15_modelC_0p5mm_harmonic_frf.png}
+        \caption{Amplitude and phase FRF at hole-rim Node~1762}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.43\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{paper_figures/fig15b_modelC_0p5mm_resonance_mode1.png}
+        \caption{3D Mode-1 resonance contour ($f_1 = 3143.12$~Hz, $\zeta = 2\%$)}
+    \end{subfigure}
+    \caption{Steady-state harmonic forced vibration of asymmetric Model~C under 500~N uniform pressure on the 0.5~mm SSSS mesh: (a) multi-damping FRF ($0$--$18$~kHz) showing Mode~1 and symmetric Mode~6 resonances, and (b) full-mesh 3D deflection amplitude at $f_1$.}
+    \label{fig:harmonic_uniform}
+\end{figure}
+
+\paragraph{Transient step-load response ($0$--$2.0$~ms).}
+Applying the same 500~N uniform pressure instantaneously at $t = 0^+$ from rest ($w(0) = \dot{w}(0) = 0$) was integrated over 2.0~ms ($\sim 6.3$ fundamental periods $T_1 = 0.3182$~ms) using 400 uniform steps ($\Delta t = 5.0~\mu\text{s} \approx T_1/64$) and read directly from \texttt{file.rdsp} in \texttt{/POST26}. Fig.~\ref{fig:transient_step} and Table~\ref{tab:forced_uniform} show classic underdamped ringing about the $14.114~\mu$m static equilibrium. Peak overshoot occurs at $t = 0.1600$~ms---the exact nearest grid point to the analytical half-period $T_1/2 = 0.1591$~ms---with Dynamic Load Factors ($\mathrm{DLF} = w_{\max}/w_{\mathrm{stat}}$) of 1.9691 ($\zeta = 1\%$), 1.9414 ($\zeta = 2\%$), and 1.8615 ($\zeta = 5\%$), agreeing with the closed-form SDOF step overshoot $1 + \exp(-\pi\zeta/\sqrt{1-\zeta^2})$ within $0.01\%$--$0.38\%$. Over the final two cycles ($t \ge 1.3636$~ms), the window means ($14.228$--$14.270~\mu$m) match exact SDOF integration on the identical grid ($14.225$--$14.265~\mu$m) within $0.006~\mu$m.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.84\textwidth]{paper_figures/fig16_modelC_0p5mm_transient_step.png}
+    \caption{Transient step-load deflection history $w(t)$ at hole-rim Node~1762 on the 0.5~mm Model~C SSSS mesh under sudden 500~N uniform pressure across $\zeta \in \{1\%, 2\%, 5\%\}$.}
+    \label{fig:transient_step}
+\end{figure}
+
+\paragraph{Off-centre multi-mode harmonic point-load FRF.}
+To excite both symmetric and antisymmetric modes in a single sweep, a 500~N concentrated harmonic load was applied at Driving Point DP $(25.04, 31.82)$~mm (Node~78806, away from the $x = 50$~mm and $y = 50$~mm nodal lines, the $x = y$ diagonal, and the 10~mm hole radius) while simultaneously recording the opposite-quadrant Transfer Point TP $(75.02, 68.13)$~mm (Node~78396). Static point-load deflections are $23.7761~\mu$m at DP ($+12.8\%$ above intact FSDT $21.086~\mu$m) and $8.4231~\mu$m at TP ($+18.4\%$ above intact $7.115~\mu$m), quantifying the local softening created by the central cut-out along the load path.
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Driving-point (DP) multi-mode harmonic peak amplitudes ($\mu$m) of asymmetric Model~C under an off-centre 500~N point load at $(25.04, 31.82)$~mm on the 0.5~mm SSSS mesh.}
+    \label{tab:forced_offcenter}
+    \small
+    \begin{tabular}{lcccccc}
+        \toprule
+        Mode & Peak $f$ ($\zeta = 1\%$) & $\zeta = 1\%$ & $\zeta = 2\%$ & $\zeta = 5\%$ & Ratio & Ratio \\
+             & (Hz) & ($\mu$m) & ($\mu$m) & ($\mu$m) & $1\%/2\%$ & $1\%/5\%$ \\
+        \midrule
+        Mode~1 $(1,1)$ & 3143.1 & 623.56 & 312.36 & 126.58 & 1.996 & 4.926 \\
+        Modes~2/3 $(1,2)/(2,1)$ & 7733.0 & 292.13 & 146.31 & 59.14 & 1.997 & 4.940 \\
+        Mode~4 $(2,2)$ & 12267.7 & 88.05 & 44.31 & 18.49 & 1.987 & 4.762 \\
+        Mode~5 $(1,3)-(3,1)$ & 15160.6 & 9.19 & 5.87 & 4.96 & 1.566 & 1.853 \\
+        Mode~6 $(1,3)+(3,1)$ & 16076.8 & 14.37 & 8.61 & 5.45 & 1.669 & 2.637 \\
         \bottomrule
     \end{tabular}
-\end{table*}
+\end{table}
 
-%% =========================================================================
-\section{Conclusion}
-\label{sec:conclusion}
+Table~\ref{tab:forced_offcenter} and Fig.~\ref{fig:harmonic_offcenter} show all five distinct resonance peaks across $0$--$18$~kHz: Mode~1 ($3143.1$~Hz), the degenerate Mode~2/3 pair ($7733.0$~Hz), Mode~4 ($12267.7$~Hz), and the split hole-perturbed pair Modes~5 and~6 ($15160.6$ and $16076.8$~Hz). Across Modes~1--4, peak amplitudes follow inverse-damping scaling closely ($1\%/2\%$ between 1.987 and 1.997 vs.\ ideal 2.00; $1\%/5\%$ between 4.762 and 4.940 vs.\ ideal 5.00), while the driving-point FRF exhibits alternating resonance--antiresonance notches absent from the remote transfer FRF. Above 15~kHz, Modes~5 and~6 sit on a $-5.11~\mu$m non-resonant inertia tail left by Modes~1--4, which floors the $\zeta = 5\%$ response near $5~\mu$m and shifts the weak peak maxima slightly upward with damping. At 100~Hz, the 20-mode basis captures the remote TP static value within $+2.43\%$ ($8.627~\mu$m), whereas DP sits $-9.60\%$ below static ($21.493~\mu$m) because resolving the local transverse-shear indentation beneath a single-node point force on a 0.5~mm shell mesh requires modes beyond Mode~20.
 
-This work developed and validated a unified ANSYS \texttt{SHELL281} and Physics-Informed Neural Network framework for static bending, free vibration, and design optimization of symmetric and asymmetric functionally graded sandwich plates with circular cut-outs. Based on 1,440 Fine-24 simulations and a 125,621-node 0.5~mm reference audit, the main conclusions are:
-\begin{itemize}
-    \item \textbf{Mesh-independent FEA benchmark:} The Fine-24 discretization with 48 seeded hole-rim elements matches the 0.5~mm ultra-fine mesh within $0.000\%$--$0.007\%$ in $f_1$ and $w_{\max}$ across all six boundary conditions and within $0.49\%$ in peak hole-rim stress on closed boundaries, while cutting solve time by $\sim$200$\times$. Clamped--free corner spikes on \texttt{CFCF}/\texttt{CFFF} reflect linear-elastic corner singularities rather than global non-convergence.
-    \item \textbf{Asymmetric FGM-core mechanics:} In Type-B asymmetric Model~C (top $\mathrm{Al_2O_3}$ / 20-layer graded core / bottom Al), the 5.43$\times$ modulus ratio shifts the neutral axis upward by up to $+0.974$~mm ($19.5\%$ of thickness) and creates a $2.61\times$ top-to-bottom stress asymmetry at $n=2.0$, while offering a 10.4\% mass reduction relative to symmetric Model~B2 at 90.5\% of its \texttt{SSSS} fundamental frequency.
-    \item \textbf{Superior accuracy and data efficiency of Mindlin-PINN:} Embedding reduced flexural stiffness $D_{\mathrm{eff}} = D - B^2/A$, shear stiffness $S_{\mathrm{eff}}$, Hooke's law, and Rayleigh static--modal coupling enables the Mindlin-PINN to outperform plain ANNs across every model and training size. On asymmetric Model~C, it predicts all five coupled outputs at mean $R^2 = 0.9968$ and 4.89\% MAPE (versus 9.14\% for a plain ANN) at a $1.30\times 10^6\times$ speedup over ANSYS.
-    \item \textbf{Full-field reconstruction and real-time design:} Two-field 2D Mindlin-PDE PINNs reconstruct full-field static deflection ($R^2 = 0.9942$) and Mode-1 shapes ($R^2 = 0.9983$) from 15\% sparse nodes, and PINN screening of 5,000 graded designs in 0.67~s yields lightweight Pareto-optimal panels verified live in ANSYS within $-0.82\%$ to $+2.75\%$ frequency error.
-\end{itemize}
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.90\textwidth]{paper_figures/fig17_modelC_0p5mm_harmonic_offcenter_frf.png}
+    \caption{Multi-mode off-centre harmonic FRF on the 0.5~mm Model~C SSSS mesh under a 500~N point force at $(25.04, 31.82)$~mm: (top) driving-point response showing pole--zero antiresonances and Modes~1--6, and (bottom) opposite-quadrant transfer-point response at $(75.02, 68.13)$~mm.}
+    \label{fig:harmonic_offcenter}
+\end{figure}
 
-Future extensions will incorporate thermo-mechanical loading, micro-porosity distributions, elliptical and multi-hole cut-outs, and forced damped harmonic response within the same physics-informed architecture.
+\subsection{Physics-Informed Neural Networks for buckling and forced dynamics}
+\label{sec:pinn_buck_dyn}
 
-\section*{Declaration of competing interest}
-The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+The three regime-specific PINNs of Section~\ref{sec:pinn} were benchmarked directly against the verified Model~C ANSYS data (\texttt{34\_pinn\_forced\_vibration\_modelC.py}, \texttt{35\_generate\_buckling\_dataset\_modelC.py}, and \texttt{36\_pinn\_buckling\_modelC.py}).
 
-\section*{Data availability}
-Simulation datasets, trained PyTorch Mindlin-PINN bundles, and automated PyMAPDL scripts are available from the corresponding author upon reasonable request.
+\paragraph{Transfer-Function Harmonic PINN versus plain MLP.}
+Both models were trained strictly on the $\zeta = 1\%$ and $5\%$ FRF curves and tested zero-shot on the unseen $\zeta = 2\%$ curve across $0$--$18$~kHz (Table~\ref{tab:pinn_forced_dyn} and Fig.~\ref{fig:pinn_harmonic}). On uniform pressure, the Transfer-Function PINN reaches $R^2 = 1.000000$, $0.046\%$ MAPE, and $+0.007\%$ peak error---a $769\times$ error reduction over the plain MLP ($35.37\%$ MAPE, $R^2 = 0.201$). On the five-peak off-centre driving-point FRF, the plain MLP diverges completely ($983\%$ MAPE) because it cannot represent sharp poles and antiresonances, whereas the Transfer-Function PINN attains $R^2 = 0.999999$ ($0.081\%$ MAPE, $+0.047\%$ Mode-1 peak error) while identifying all five natural frequencies ($3143.15$, $7733.06$, $12267.50$, $15140.23$, and $16036.89$~Hz) within $0.38$~Hz ($0.0025\%$) of the 0.5~mm ANSYS modal basis purely from FRF curves.
 
-\bibliographystyle{elsarticle-num}
-\bibliography{references}
+\begin{table}[!htbp]
+    \centering
+    \caption{Verification of the Transfer-Function Harmonic PINN (zero-shot unseen $\zeta = 2\%$) and pure-physics Hard-IC Transient ODE-PINN (zero ANSYS training points) against 0.5~mm Model~C ANSYS.}
+    \label{tab:pinn_forced_dyn}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{llcccc}
+        \toprule
+        \multicolumn{6}{l}{\textbf{(a) Zero-shot unseen $\zeta = 2\%$ harmonic FRF ($0$--$18$~kHz, trained on $\zeta = 1\%, 5\%$)}} \\
+        Load case & Model & $R^2$ (linear) & $R^2$ (log) & MAPE (\%) & Peak-1 err (\%) \\
+        \midrule
+        Uniform 500~N pressure & Transfer-Function PINN & 1.000000 & 1.000000 & 0.046 & $+0.007$ \\
+        Uniform 500~N pressure & Plain MLP (64--64--32) & 0.201176 & 0.916694 & 35.369 & $-7.250$ \\
+        Off-centre 500~N DP & Transfer-Function PINN & 0.999999 & 0.999999 & 0.081 & $+0.047$ \\
+        Off-centre 500~N DP & Plain MLP (64--64--32) & $-774.18$ & $-1.5379$ & 983.369 & $+2240.95$ \\
+        \midrule
+        \multicolumn{6}{l}{\textbf{(b) Pure-physics Hard-IC Transient ODE-PINN vs.\ 0.5~mm ANSYS (401 steps, $0$--$2.0$~ms, zero data)}} \\
+        Damping $\zeta$ & Peak PINN vs.\ ANSYS ($\mu$m) & $R^2$ & RMSE ($\mu$m) & PINN / ANSYS DLF & DLF err (\%) \\
+        \midrule
+        $1.0\%$ & 27.752 vs.\ 27.792 & 0.99368 & 0.672 & 1.9663 / 1.9691 & $-0.14$ \\
+        $2.0\%$ & 27.371 vs.\ 27.400 & 0.99474 & 0.525 & 1.9393 / 1.9414 & $-0.11$ \\
+        $5.0\%$ & 26.172 vs.\ 26.273 & 0.99654 & 0.303 & 1.8543 / 1.8615 & $-0.39$ \\
+        \bottomrule
+    \end{tabular}%
+    }
+\end{table}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.90\textwidth]{paper_figures/fig18_pinn_harmonic_uniform_offcenter.png}
+    \caption{Zero-shot $\zeta = 2\%$ harmonic FRF verification comparing the Transfer-Function PINN against a Plain MLP on (top) 500~N uniform pressure and (bottom) 500~N off-centre driving-point excitation.}
+    \label{fig:pinn_harmonic}
+\end{figure}
+
+\paragraph{Pure-physics Hard-IC Transient ODE-PINN.}
+Trained in 10.53~s on CPU from Eq.~\eqref{eq:trans_ode_pinn} alone (final ODE residual MSE $1.297 \times 10^{-3}$, zero ANSYS transient data), the network reproduces all three 0.5~mm ANSYS step-load trajectories (Fig.~\ref{fig:pinn_transient} and Table~\ref{tab:pinn_forced_dyn}b) with $R^2 = 0.99368$ to $0.99654$, exact initial conditions ($w(0) = 0.000000$), exact first-peak timing ($t_{\mathrm{pk}} = 0.1600$~ms), and Dynamic Load Factors within $-0.11\%$ to $-0.39\%$ of ANSYS. The small sub-micron RMSE ($0.303$--$0.672~\mu$m) arises from minor late-time phase drift at $\zeta = 1\%$ over 6.3 cycles plus the weak Mode-6 ripple present in the 20-mode ANSYS reference.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.86\textwidth]{paper_figures/fig19_pinn_transient_step.png}
+    \caption{Pure-physics Hard-IC Transient ODE-PINN (trained with zero ANSYS transient points) validated against the 0.5~mm ANSYS 500~N step-load deflection histories across $\zeta = 1\%, 2\%, 5\%$.}
+    \label{fig:pinn_transient}
+\end{figure}
+
+\paragraph{Buckling Mindlin-PINN and zero-shot 0.5~mm verification.}
+A 240-plate Latin-hypercube Model~C buckling and modal dataset (120 SSSS + 120 CCCC across all six standard configurations, leaving $c_f = 0.60$ unseen) was generated on the Fine-24 mesh at 9.87~s per plate, with every plate checked for exact axial load transfer and $|\sum F_z| = 0.0000$~N. Even before training, the rectangular FSDT prior of Eq.~\eqref{eq:buck_prior} yields $5.78\%$ MAPE on $N_{\mathrm{cr}}$ and $2.01\%$ on $f_1$. Trained with the normalized vibration--buckling residual (Eq.~\eqref{eq:vib_buck_inv}) across $N_{\mathrm{train}} \in \{20, 40, 80, 192\}$ and tested on 48 unseen Fine-24 plates, the Buckling Mindlin-PINN beats an identical Plain ANN at every sample count (Table~\ref{tab:pinn_buckling} and Fig.~\ref{fig:pinn_buckling}). At $N_{\mathrm{train}} = 20$--$40$, it cuts buckling MAPE by $3.57\times$--$4.14\times$ ($4.65\%$ and $4.02\%$ vs.\ $16.58\%$ and $16.63\%$), reaching $R^2 = 0.9982$ ($1.80\%$ MAPE vs.\ $2.99\%$ for the ANN) at $N_{\mathrm{train}} = 192$ while predicting all 48 plates in 0.27~ms ($1.75 \times 10^6\times$ faster than Fine-24 ANSYS). Evaluated zero-shot on the unseen 0.5~mm $c_f = 0.60$ baseline, it predicts $5939.12$~kN/m vs.\ $5951.70$~kN/m ($-0.21\%$) under SSSS and $14269.42$~kN/m vs.\ $14133.73$~kN/m ($+0.96\%$) under CCCC, capturing the clamping gain ($2.403$ vs.\ $2.375$) within $1.17\%$.
+
+\begin{table}[!htbp]
+    \centering
+    \caption{Buckling Mindlin-PINN versus Plain ANN learning curve on 48 unseen Fine-24 Model~C plates and zero-shot verification against the unseen 0.5~mm baseline ($c_f = 0.60$, $D = 20$~mm, $n = 2.0$).}
+    \label{tab:pinn_buckling}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{lcccccc}
+        \toprule
+        & \multicolumn{2}{c}{Buckling Mindlin-PINN} & \multicolumn{2}{c}{Plain ANN} & PINN $f_1$ & ANN $f_1$ \\
+        \cmidrule(lr){2-3} \cmidrule(lr){4-5}
+        Training / Benchmark set & $N_{\mathrm{cr}}$ $R^2$ & $N_{\mathrm{cr}}$ MAPE (\%) & $N_{\mathrm{cr}}$ $R^2$ & $N_{\mathrm{cr}}$ MAPE (\%) & MAPE (\%) & MAPE (\%) \\
+        \midrule
+        $N_{\mathrm{train}} = 20$ (48 unseen) & 0.9968 & 4.65 & 0.9258 & 16.58 & 1.88 & 9.03 \\
+        $N_{\mathrm{train}} = 40$ (48 unseen) & 0.9965 & 4.02 & 0.9054 & 16.63 & 1.91 & 7.96 \\
+        $N_{\mathrm{train}} = 80$ (48 unseen) & 0.9973 & 2.92 & 0.9773 & 7.66 & 1.57 & 4.34 \\
+        $N_{\mathrm{train}} = 192$ (48 unseen) & 0.9982 & 1.80 & 0.9929 & 2.99 & 1.09 & 1.29 \\
+        \midrule
+        Zero-shot 0.5~mm SSSS & \multicolumn{4}{l}{PINN $N_{\mathrm{cr}} = 5939.12$ vs.\ $5951.70$~kN/m ($-0.21\%$)} & \multicolumn{2}{l}{$f_1$: $3130.58$ vs.\ $3143.12$~Hz ($-0.40\%$)} \\
+        Zero-shot 0.5~mm CCCC & \multicolumn{4}{l}{PINN $N_{\mathrm{cr}} = 14269.42$ vs.\ $14133.73$~kN/m ($+0.96\%$)} & \multicolumn{2}{l}{$f_1$: $5863.34$ vs.\ $5844.37$~Hz ($+0.32\%$)} \\
+        \bottomrule
+    \end{tabular}%
+    }
+\end{table}
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.96\textwidth]{paper_figures/fig20_pinn_buckling_modelC.png}
+    \caption{Buckling Mindlin-PINN verification on asymmetric Model~C: (a) sparse-data learning curve against a Plain ANN across $N_{\mathrm{train}} \in \{20, 40, 80, 192\}$, and (b) unseen Fine-24 parity plot overlaid with the zero-shot 0.5~mm SSSS and CCCC benchmarks ($c_f = 0.60$).}
+    \label{fig:pinn_buckling}
+\end{figure}
+
+% ==============================================================================
+% SECTION 5: CONCLUSIONS
+% ==============================================================================
+\section{Conclusions}
+\label{sec:conclusions}
+
+An automated ANSYS \texttt{SHELL281} and physics-informed surrogate workflow was developed and audited across 1,680 verified Fine-24 simulations (1,440 static--modal plates across four layups plus 240 Model~C buckling plates), backed by a 125,621-node (0.5~mm) static, modal, buckling, and forced-vibration validation suite. The main findings are:
+
+\begin{enumerate}
+    \item \textbf{Mesh convergence.} Fine-24 (48 quadratic elements around the hole) matches the uniform 0.5~mm mesh (41,571 elements, 125,621 nodes) within $0.000\%$--$0.007\%$ on frequency and deflection across all six boundary conditions, within $0.49\%$ on hole-rim stress for the four closed boundaries (CCCC, SCSC, CSCS, SSSS), and within $0.014\%$ on SSSS and CCCC uniaxial buckling loads, while solving roughly 56 times faster. Elevated corner stresses on CFCF and CFFF at 0.5~mm arise from the clamped--free corner singularity rather than discretisation error.
+    \item \textbf{Asymmetric plate mechanics.} In Model~C (pure $\mathrm{Al_2O_3}$ top, 20-sublayer graded core, pure Al bottom), the 5.43:1 skin stiffness ratio lifts the neutral plane by up to $+0.974$~mm ($19.5\%$ of plate thickness at $n = 10$) and produces a top-to-bottom stress ratio of 2.61 at $n = 2.0$. Relative to symmetric Model~B2, Model~C is $10.4\%$ lighter while retaining $90.5\%$ of the SSSS fundamental frequency.
+    \item \textbf{Static--modal Mindlin-PINN.} Embedding exact section integrals ($D_{\mathrm{eff}} = D - B^2/A$, $S_{\mathrm{eff}}$, $\bar{m}$, $z_0$), Hooke's law, and the Rayleigh static--modal balance allows the Mindlin-PINN to beat an equivalent plain ANN on every dataset. On unseen Model~C panels it predicts five coupled targets with a mean $R^2$ of 0.9968 and $4.89\%$ MAPE ($9.14\%$ for the plain ANN), $1.30 \times 10^6$ times faster than ANSYS.
+    \item \textbf{Field reconstruction and Pareto screening.} The 2D Mindlin-PDE PINN reconstructs static deflection ($R^2 = 0.9942$) and Mode-1 shapes ($R^2 = 0.9983$) from $15\%$ sparse nodes, although explicit hole-rim boundary conditions are still needed to remove its $14\%$ unsupervised frequency bias. Screening 5,000 graded Al/PE-Wax designs takes 0.67~s instead of 6.8~hours in ANSYS, with live ANSYS runs confirming every selected design within $-0.82\%$ to $+2.75\%$ in frequency.
+    \item \textbf{Uniaxial buckling stability (0.5~mm mesh).} Under verified pure in-plane compression ($|\sum F_z| = 0.0000$~N), the $D/a = 0.20$ central hole lowers Model~C's fundamental buckling load by $9.08\%$ on SSSS ($5951.70$~kN/m, $\bar{N}_{\mathrm{cr}} = 6.8019$) and $13.18\%$ on CCCC ($14133.73$~kN/m, $\bar{N}_{\mathrm{cr}} = 16.1528$), with clamping providing a $2.375\times$ stability gain. Free-rotation SSSS edges exhibit a $0.2226~\mu$m pre-buckling coupling deflection from $z_0 = +0.878$~mm, whereas CCCC suppresses pre-buckling curvature completely.
+    \item \textbf{Forced vibration response (0.5~mm mesh).} Mode-Superposition forced dynamics confirm exact consistency across frequency and time domains: under 500~N uniform harmonic pressure, quasi-static 100~Hz deflection matches static bending within $+0.13\%$ and Mode-1 DAFs reach 51.19, 25.59, and 10.25 ($\zeta = 1\%, 2\%, 5\%$) with effective modal participation $\beta_1 = 1.0234$--$1.0237$; under sudden 500~N step loading, peak dynamic load factors reach 1.9691, 1.9414, and 1.8615 at $t = 0.1600$~ms; and an off-centre 500~N point load resolves Modes~1--6 across $0$--$18$~kHz with $1\%/2\%$ inverse-damping ratios within $0.7\%$ of ideal across Modes~1--4 (and $1\%/5\%$ ratios within $1.5\%$ for Modes~1--3 and $4.8\%$ for Mode~4).
+    \item \textbf{Buckling and forced-dynamics PINNs.} Matching the PINN architecture to each structural operator prevents the failure modes of plain neural networks: the Buckling Mindlin-PINN attains $R^2 = 0.9982$ ($1.80\%$ MAPE, $1.75 \times 10^6\times$ speedup) and predicts the unseen 0.5~mm $c_f = 0.60$ benchmarks zero-shot within $-0.21\%$ (SSSS) and $+0.96\%$ (CCCC); the Transfer-Function Harmonic PINN predicts unseen $\zeta = 2\%$ uniform and multi-mode FRFs to $0.046\%$ and $0.081\%$ MAPE (where plain MLPs hit $35.4\%$ and $983\%$); and the zero-data Hard-IC Transient ODE-PINN tracks all three 0.5~mm step-load traces with $R^2 = 0.9937$--$0.9965$ and peak DLF errors within $0.39\%$.
+\end{enumerate}
+
+The present simulations remain linear-elastic and isothermal. Natural extensions include biaxial and in-plane shear buckling, geometrically nonlinear post-buckling under large deflections (where Model~C's asymmetric eccentricity induces nonlinear load--deflection paths), through-thickness thermal gradients, internal porosity, and elliptical or multiple cut-outs.
+
+% ==============================================================================
+% APPENDIX A: VALIDATION CODE
+% ==============================================================================
+\appendix
+\renewcommand{\lstlistingname}{Listing}
+\renewcommand{\thelstlisting}{A.\arabic{lstlisting}}
+
+\section{Validation code}
+\label{app:code}
+
+The three scripts below produced the benchmark checks of Section~\ref{sec:benchmark} and are taken from the project repository (\texttt{01\_validate\_paper\_fea.py}, \texttt{02\_generate\_paper\_dataset.py}, and \texttt{03\_train\_paper\_ann.py}). Only local file paths, console formatting, and plotting code have been removed. Listing~A.1 builds the layered \texttt{SHELL281} model, runs the mesh sweep, and solves the cases of Table~\ref{tab:validation}. Two labels in its benchmark list differ from Table~\ref{tab:validation}: the Fig.~4 cases are tagged \texttt{Nguyen et al. 2015} because Fig.~4 of Singh et~al.~\cite{singh2024} reproduces Nguyen's results, and the (111) SSSS case is logged against Singh et~al.'s Table~3 value of 1.6305, which Section~\ref{sec:benchmark} compares with the exact 1.8245. Listing~A.2 generates the 300-sample Latin-hypercube dataset, and Listing~A.3 trains and tests the 6--5--10--5--1 ANN.
+
+\begin{lstlisting}[style=pythonstyle, caption={PyMAPDL \texttt{SHELL281} model of the reference sandwich plate, mesh-convergence sweep, and literature benchmarks (\texttt{01\_validate\_paper\_fea.py}).}]
+import os
+import math
+import numpy as np
+import pandas as pd
+
+ANSYS_TEMP = "ansys_temp"
+RESULTS_DIR = "results"
+os.makedirs(ANSYS_TEMP, exist_ok=True)
+os.makedirs(RESULTS_DIR, exist_ok=True)
+
+from ansys.mapdl.core import launch_mapdl
+
+# --- Material constants from Singh, Rai & Gupta (2024), Table 1 ---
+E_M, RHO_M, NU = 70e9, 2707.0, 0.3    # Aluminium (Al)
+E_C, RHO_C     = 380e9, 3800.0        # Alumina (Al2O3)
+
+# Reference scaling used for Non-Dimensional Frequency Parameter (NDFP)
+E_0, RHO_0 = 1e9, 1.0
+
+# Layer thickness ratios: (bottom FGM, ceramic core, top FGM)
+CONFIG_RATIOS = {
+    "101": (1, 0, 1),
+    "111": (1, 1, 1),
+    "212": (2, 1, 2),
+    "121": (1, 2, 1),
+    "161": (1, 6, 1),
+    "181": (1, 8, 1),
+}
+
+
+def layer_interfaces(config: str, h: float):
+    b, c, t = CONFIG_RATIOS[config]
+    total = b + c + t
+    t1 = -h / 2.0
+    t2 = t1 + (b / total) * h
+    t3 = t2 + (c / total) * h
+    t4 = h / 2.0
+    return t1, t2, t3, t4
+
+
+def sfgm_properties(z: float, config: str, h: float, n: float, e_por: float = 0.0, beta: float = 0.0):
+    t1, t2, t3, t4 = layer_interfaces(config, h)
+    if z < t2:
+        v = ((z - t1) / (t2 - t1)) ** n if n > 0 else 1.0
+    elif z <= t3:
+        v = 1.0
+    else:
+        v = ((z - t4) / (t3 - t4)) ** n if n > 0 else 1.0
+
+    # Porosity model: Eqs. (3) and (4)
+    por_term = math.log(1.0 + e_por / 2.0) * (1.0 - (2.0 * beta * abs(z)) / h)
+    E = (E_C - E_M) * v + E_M - (E_C + E_M) * por_term
+    rho = (RHO_C - RHO_M) * v + RHO_M - (RHO_C + RHO_M) * por_term
+    return max(E, 1e6), max(rho, 1.0)
+
+
+def apply_bc(mapdl, bc_type: str, a: float, tol: float = 1e-6):
+    """Apply exact SHELL281 edge BCs (no Weak Springs required)."""
+    edges = {"x0": ("X", 0.0), "y0": ("Y", 0.0), "xa": ("X", a), "ya": ("Y", a)}
+    bc_map = {
+        "SSSS": ("S", "S", "S", "S"),
+        "CCCC": ("C", "C", "C", "C"),
+        "SCSC": ("S", "C", "S", "C"),
+        "CSCS": ("C", "S", "C", "S"),
+    }
+    for edge_key, cond in zip(["x0", "y0", "xa", "ya"], bc_map[bc_type]):
+        axis, coord = edges[edge_key]
+        mapdl.nsel("S", "LOC", axis, coord - tol, coord + tol)
+        if cond == "C":
+            mapdl.d("ALL", "ALL", 0.0)
+        elif cond == "S":
+            if axis == "X":
+                mapdl.d("ALL", "UY", 0.0)
+                mapdl.d("ALL", "UZ", 0.0)
+                mapdl.d("ALL", "ROTX", 0.0)
+            else:
+                mapdl.d("ALL", "UX", 0.0)
+                mapdl.d("ALL", "UZ", 0.0)
+                mapdl.d("ALL", "ROTY", 0.0)
+    mapdl.nsel("ALL")
+
+
+def run_sfgm_modal(
+    mapdl,
+    config: str = "111",
+    n: float = 0.5,
+    bc: str = "CCCC",
+    a: float = 1.0,
+    a_over_h: float = 10.0,
+    r_ratio: float = 0.0,       # cut-out radius / plate side (r/a)
+    e_por: float = 0.0,
+    beta: float = 0.0,
+    n_face_sublayers: int = 12,
+    n_mesh_div: int = 16,
+):
+    h = a / a_over_h
+    mapdl.clear()
+    mapdl.prep7()
+    mapdl.et(1, "SHELL281")
+
+    t1, t2, t3, t4 = layer_interfaces(config, h)
+    z_bounds = []
+    if t2 > t1:
+        z_bounds.extend(np.linspace(t1, t2, n_face_sublayers + 1)[:-1])
+    if t3 > t2:
+        z_bounds.extend(np.linspace(t2, t3, 3)[:-1])
+    if t4 > t3:
+        z_bounds.extend(np.linspace(t3, t4, n_face_sublayers + 1))
+    else:
+        z_bounds.append(t4)
+
+    mapdl.sectype(1, "SHELL", "", "SFGM")
+    for idx in range(len(z_bounds) - 1):
+        z_bot, z_top = z_bounds[idx], z_bounds[idx + 1]
+        thick = z_top - z_bot
+        z_mid = 0.5 * (z_bot + z_top)
+        mat_id = idx + 1
+        E_val, rho_val = sfgm_properties(z_mid, config, h, n, e_por, beta)
+        mapdl.mp("EX", mat_id, E_val)
+        mapdl.mp("PRXY", mat_id, NU)
+        mapdl.mp("DENS", mat_id, rho_val)
+        mapdl.secdata(thick, mat_id, 0.0, 3)
+    mapdl.secoffset("MID")
+
+    # Geometry: square plate with optional central circular hole
+    mapdl.rectng(0.0, a, 0.0, a)
+    if r_ratio > 0.0:
+        mapdl.cyl4(a / 2.0, a / 2.0, r_ratio * a)
+        mapdl.asba(1, 2)
+
+    # Free quad mesh (works cleanly with or without a hole)
+    mapdl.esize(a / n_mesh_div)
+    mapdl.mshape(0, "2D")
+    mapdl.mshkey(0)
+    mapdl.amesh("ALL")
+
+    apply_bc(mapdl, bc, a)
+    mapdl.finish()
+
+    mapdl.slashsolu()
+    mapdl.antype("MODAL")
+    mapdl.modopt("LANB", 6, 1.0)
+    mapdl.mxpand(6)
+    mapdl.solve()
+    mapdl.finish()
+
+    mapdl.post1()
+    f1_hz = mapdl.get("f1", "MODE", 1, "FREQ")
+    omega_nf = 2.0 * math.pi * f1_hz
+    ndfp = omega_nf * (a ** 2 / h) * math.sqrt(RHO_0 / E_0)
+    return f1_hz, ndfp
+
+
+if __name__ == "__main__":
+    mapdl = launch_mapdl(
+        run_location=ANSYS_TEMP,
+        nproc=2,
+        additional_switches="-smp",
+        start_timeout=60,
+        override=True,
+        cleanup_on_exit=True,
+    )
+    try:
+        # 1. Mesh convergence study (Fig. 4 setup: 111, CCCC, a/h=10, n=0.5)
+        print("\n=== 1. MESH CONVERGENCE CHECK (111, CCCC, n=0.5) ===")
+        conv_rows = []
+        for div in [8, 12, 16, 20]:
+            f1, ndfp = run_sfgm_modal(mapdl, config="111", n=0.5, bc="CCCC", n_mesh_div=div)
+            conv_rows.append({"Mesh": f"{div}x{div}", "f1_Hz": round(f1, 2), "ANSYS_NDFP": round(ndfp, 4)})
+            print(f"Mesh {div:2d}x{div:<2d} -> f1 = {f1:8.2f} Hz | NDFP = {ndfp:.4f}")
+        pd.DataFrame(conv_rows).to_csv(os.path.join(RESULTS_DIR, "01_mesh_convergence.csv"), index=False)
+
+        # 2. Paper benchmark validation (Fig. 4 & Table 3 intact plates)
+        print("\n=== 2. BENCHMARK VALIDATION vs PAPER ===")
+        benchmarks = [
+            ("111", "CCCC", 0.5,   2.5700, "Fig. 4 (Nguyen et al. 2015)"),
+            ("111", "CCCC", 5.0,   1.8000, "Fig. 4 (Nguyen et al. 2015)"),
+            ("101", "CCCC", 0.0,   3.1564, "Table 3"),
+            ("101", "CCCC", 10.0,  1.7201, "Table 3"),
+            ("101", "CCCC", 100.0, 1.6204, "Table 3"),
+            ("111", "CCCC", 10.0,  2.0235, "Table 3"),
+            ("161", "CCCC", 10.0,  2.7014, "Table 3"),
+            ("181", "CCCC", 10.0,  2.8095, "Table 3"),
+            ("111", "SSSS", 0.0,   1.6305, "Table 3 (paper SSSS)"),
+        ]
+
+        val_rows = []
+        print(f"{'Cfg':<5} {'BC':<5} {'n':<6} {'f1 (Hz)':<10} {'ANSYS':<9} {'Target':<9} {'Err (%)':<8} Source")
+        print("-" * 82)
+        for cfg, bc, n_val, target, note in benchmarks:
+            f1, ndfp = run_sfgm_modal(mapdl, config=cfg, n=n_val, bc=bc, n_mesh_div=16)
+            err = 100.0 * (ndfp - target) / target
+            print(f"{cfg:<5} {bc:<5} {n_val:<6.1f} {f1:<10.2f} {ndfp:<9.4f} {target:<9.4f} {err:+7.2f}%  {note}")
+            val_rows.append({
+                "Config": cfg, "BC": bc, "n": n_val,
+                "f1_Hz": round(f1, 2), "ANSYS_NDFP": round(ndfp, 4),
+                "Target_NDFP": target, "Error_pct": round(err, 2), "Source": note,
+            })
+        pd.DataFrame(val_rows).to_csv(os.path.join(RESULTS_DIR, "02_paper_validation.csv"), index=False)
+
+        print(f"\nDone! CSV files saved in: {RESULTS_DIR}")
+    finally:
+        mapdl.exit()
+\end{lstlisting}
+
+\begin{lstlisting}[style=pythonstyle, caption={Latin-hypercube generation of the 300-sample ANSYS dataset (\texttt{02\_generate\_paper\_dataset.py}).}]
+import time
+import numpy as np
+import pandas as pd
+from scipy.stats import qmc
+from ansys.mapdl.core import launch_mapdl
+
+# solve_case() is run_sfgm_modal() of Listing A.1 with 10 graded sub-layers
+# per face and the converged 12 x 12 mesh (esize = a/12), returning (f1, NDFP);
+# CONFIG_RATIOS is the dictionary defined in Listing A.1.
+OUT_CSV = "results/02_paper_300_dataset.csv"
+CONFIG_LIST = ["101", "111", "212", "121", "161", "181"]
+BC_LIST = ["SSSS", "SCSC", "CSCS", "CCCC"]
+
+def build_lhs_plan(n_samples=300, seed=42):
+    rng = np.random.default_rng(seed)
+    sampler = qmc.LatinHypercube(d=3, seed=seed)
+    u = sampler.random(n=n_samples)
+
+    # Smooth log coverage of n in [0, 100], porosity e in [0, 0.30], cut-out r/a in [0.0, 0.25]
+    n_vals = np.round(10.0 ** (2.0 * u[:, 0]) - 1.0, 3)
+    n_vals[u[:, 0] < 0.08] = 0.0  # ensure clean n=0 (pure ceramic) points
+
+    e_vals = np.round(0.30 * u[:, 1], 4)
+    e_vals[u[:, 1] < 0.12] = 0.0  # ensure clean non-porous points
+
+    r_vals = np.round(0.05 + 0.20 * u[:, 2], 4)
+    r_vals[u[:, 2] < 0.15] = 0.0  # ensure clean intact plate points
+
+    # Balanced categorical choices
+    bcs = np.resize(BC_LIST, n_samples)
+    cfgs = np.resize(CONFIG_LIST, n_samples)
+    betas = np.resize([0.0, 1.0], n_samples)
+    rng.shuffle(bcs)
+    rng.shuffle(cfgs)
+    rng.shuffle(betas)
+
+    rows = []
+    for i in range(n_samples):
+        rows.append({
+            "BC": bcs[i],
+            "Config": cfgs[i],
+            "VFI_n": float(n_vals[i]),
+            "PVF_e": float(e_vals[i]),
+            "PDF_beta": float(betas[i]),
+            "Cutout_r_over_a": float(r_vals[i]),
+        })
+    return rows
+
+
+if __name__ == "__main__":
+    plan = build_lhs_plan(n_samples=300, seed=42)
+    mapdl = launch_mapdl(
+        run_location="ansys_temp",
+        nproc=2,
+        additional_switches="-smp",
+        start_timeout=60,
+        override=True,
+        cleanup_on_exit=True,
+    )
+
+    results = []
+    t0 = time.time()
+    try:
+        for i, row in enumerate(plan, start=1):
+            try:
+                f1, ndfp = solve_case(
+                    mapdl,
+                    config=row["Config"],
+                    bc=row["BC"],
+                    n=row["VFI_n"],
+                    e_por=row["PVF_e"],
+                    beta=row["PDF_beta"],
+                    r_ratio=row["Cutout_r_over_a"],
+                )
+                b, c, t = CONFIG_RATIOS[row["Config"]]
+                row["Core_Frac"] = round(c / (b + c + t), 4)
+                row["Clamped_Edges"] = row["BC"].count("C")
+                row["f1_Hz"] = round(f1, 4)
+                row["NDFP"] = round(ndfp, 6)
+                results.append(row)
+            except Exception as err:
+                print(f"  [Skip #{i}] {row} -> {err}")
+
+            if i % 25 == 0 or i == len(plan):
+                elapsed = time.time() - t0
+                pd.DataFrame(results).to_csv(OUT_CSV, index=False)
+                print(f"Completed {i:3d}/{len(plan)} | Saved {len(results)} rows | Elapsed: {elapsed:.1f}s")
+    finally:
+        mapdl.exit()
+\end{lstlisting}
+
+\begin{lstlisting}[style=pythonstyle, caption={Training and unseen-test evaluation of the 6--5--10--5--1 ANN surrogate (\texttt{03\_train\_paper\_ann.py}).}]
+import os
+import time
+import numpy as np
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.neural_network import MLPRegressor
+from sklearn.metrics import r2_score, mean_squared_error, mean_absolute_percentage_error
+
+RESULTS_DIR = "results"
+CSV_PATH = os.path.join(RESULTS_DIR, "02_paper_300_dataset.csv")
+
+df = pd.read_csv(CSV_PATH)
+print(f"Loaded {len(df)} real ANSYS samples.")
+
+# Exact 6 physical inputs matching Singh, Rai & Gupta (2024)
+X = np.column_stack([
+    df["Clamped_Edges"].values,     # 1. Boundary condition (0=SSSS, 2=SCSC/CSCS, 4=CCCC)
+    df["Core_Frac"].values,         # 2. SFGM config core thickness ratio
+    np.log1p(df["VFI_n"].values),   # 3. Volume fraction index n (log-scaled for smooth cliff)
+    df["PVF_e"].values,             # 4. Porosity volume fraction e
+    df["PDF_beta"].values,          # 5. Porosity distribution factor beta
+    df["Cutout_r_over_a"].values,   # 6. Circular cut-out ratio r/a
+])
+y = df["NDFP"].values
+
+# Exact 70% Train / 20% Validation / 10% Test split (paper Section 4.4)
+X_temp, X_test, y_temp, y_test = train_test_split(X, y, test_size=0.10, random_state=42)
+X_train, X_val, y_train, y_val = train_test_split(X_temp, y_temp, test_size=2/9, random_state=42)
+
+# StandardScaler preprocessing (paper Section 4.2)
+scaler_X = StandardScaler()
+X_train_s = scaler_X.fit_transform(X_train)
+X_val_s   = scaler_X.transform(X_val)
+X_test_s  = scaler_X.transform(X_test)
+
+# Paper's exact architecture: 6 -> 5 -> 10 -> 5 -> 1 (pick best validation MAPE over 8 seeds)
+best_model, best_val_mape = None, 1e9
+t0 = time.time()
+for seed in range(8):
+    model = MLPRegressor(
+        hidden_layer_sizes=(5, 10, 5),
+        activation="tanh",
+        solver="lbfgs",
+        alpha=1e-4,
+        max_iter=5000,
+        random_state=seed,
+    )
+    model.fit(X_train_s, y_train)
+    val_pred = model.predict(X_val_s)
+    val_mape = mean_absolute_percentage_error(y_val, val_pred) * 100.0
+    if val_mape < best_val_mape:
+        best_val_mape = val_mape
+        best_model = model
+train_time = time.time() - t0
+
+# Evaluate on unseen 10% test set
+t_pred0 = time.time()
+y_pred = best_model.predict(X_test_s)
+pred_ms = (time.time() - t_pred0) * 1000.0
+
+r2 = r2_score(y_test, y_pred)
+mse = mean_squared_error(y_test, y_pred)
+mape = mean_absolute_percentage_error(y_test, y_pred) * 100.0
+max_err = np.max(np.abs((y_test - y_pred) / y_test)) * 100.0
+
+print("\n=== PAPER ANN REPLICATION (6-5-10-5-1, 70/20/10 Split) ===")
+print(f"Train/Val/Test rows : {len(X_train)} / {len(X_val)} / {len(X_test)}")
+print(f"Test R^2            : {r2:.4f}   (Paper target: 0.9770)")
+print(f"Test MSE            : {mse:.6f} (Paper target: 0.030000)")
+print(f"Test MAPE           : {mape:.2f}%")
+print(f"Max Relative Error  : {max_err:.2f}%   (Paper target: ~1.5%)")
+print(f"Training time       : {train_time:.2f} s | Predict {len(X_test)} cases: {pred_ms:.2f} ms")
+\end{lstlisting}
+
+% ==============================================================================
+% DATA AND CODE AVAILABILITY
+% ==============================================================================
+\section*{Data and code availability}
+The PyMAPDL scripts (including the 0.5~mm modal, uniaxial buckling, forced-vibration, and PINN workflows \texttt{29}--\texttt{36}), CSV datasets, trained PyTorch model bundles, and figure scripts are available in the project repository at \url{https://github.com/sahilprg/PINN-FGM-Sandwich_structures}. Large ANSYS database and result files (\texttt{.db}, \texttt{.rst}) are tracked there with DVC on a Google Drive remote.
+
+% ==============================================================================
+% REFERENCES
+% ==============================================================================
+\begin{thebibliography}{20}
+
+\bibitem{singh2024}
+D.~Singh, S.~Rai, A.~Gupta, Vibration analysis of sandwich functionally graded material plate with cut-outs using artificial neural network technique, Thin-Walled Structures 202 (2024) 112072. \url{https://doi.org/10.1016/j.tws.2024.112072}
+
+\bibitem{gupta2018}
+A.~Gupta, M.~Talha, Influence of porosity on the flexural and vibration response of gradient plate using nonpolynomial higher-order shear and normal deformation theory, International Journal of Mechanics and Materials in Design 14~(2) (2018) 277--296. \url{https://doi.org/10.1007/s10999-017-9369-2}
+
+\bibitem{singh2019}
+S.J.~Singh, S.P.~Harsha, Exact solution for free vibration and buckling of sandwich S-FGM plates on Pasternak elastic foundation with various boundary conditions, International Journal of Structural Stability and Dynamics 19~(3) (2019) 1950028. \url{https://doi.org/10.1142/S0219455419500287}
+
+\bibitem{nguyen2015}
+K.T.~Nguyen, T.H.~Thai, T.P.~Vo, A refined higher-order shear deformation theory for bending, vibration and buckling analysis of functionally graded sandwich plates, Steel and Composite Structures 18~(1) (2015) 91--120. \url{https://doi.org/10.12989/scs.2015.18.1.091}
+
+\bibitem{koizumi1997}
+M.~Koizumi, FGM activities in Japan, Composites Part B: Engineering 28~(1--2) (1997) 1--4. \url{https://doi.org/10.1016/S1359-8368(96)00016-9}
+
+\bibitem{reddy2000}
+J.N.~Reddy, Analysis of functionally graded plates, International Journal for Numerical Methods in Engineering 47~(1--3) (2000) 663--684.
+
+\bibitem{tounsi2013}
+A.~Tounsi, M.S.A.~Houari, S.~Benyoucef, E.A.~Adda Bedia, A refined trigonometric shear deformation theory for thermoelastic bending of functionally graded sandwich plates, Aerospace Science and Technology 24~(1) (2013) 209--220. \url{https://doi.org/10.1016/j.ast.2011.11.009}
+
+\bibitem{vel2004}
+S.S.~Vel, R.C.~Batra, Three-dimensional exact solution for the vibration of functionally graded rectangular plates, Journal of Sound and Vibration 272~(3--5) (2004) 703--730. \url{https://doi.org/10.1016/S0022-460X(03)00412-7}
+
+\bibitem{talha2010}
+M.~Talha, B.N.~Singh, Static response and free vibration analysis of FGM plates using higher order shear deformation theory, Applied Mathematical Modelling 34~(12) (2010) 3991--4011. \url{https://doi.org/10.1016/j.apm.2010.03.034}
+
+\bibitem{sarangan2016}
+S.~Sarangan, B.N.~Singh, Higher-order closed-form solution for the analysis of laminated composite and sandwich plates based on new shear deformation theories, Composite Structures 138 (2016) 391--403. \url{https://doi.org/10.1016/j.compstruct.2015.11.049}
+
+\bibitem{singh2023}
+D.~Singh, A.~Gupta, Vibration response of functionally graded material sandwich plates with elliptical cutouts and geometric imperfections under the mixed boundary conditions, Science and Engineering of Composite Materials 30~(1) (2023). \url{https://doi.org/10.1515/secm-2022-0160}
+
+\bibitem{singh2022a}
+D.~Singh, A.~Gupta, Influence of geometric imperfections on the free vibrational response of the functionally graded material sandwich plates with circular cut-outs, Materials Today: Proceedings 62 (2022) 1496--1499. \url{https://doi.org/10.1016/j.matpr.2022.02.187}
+
+\bibitem{singh2022b}
+D.~Singh, V.~Krishna, P.~Vemulapalli, A.~Gupta, Influence of circular cutouts and elastic foundation on vibration characteristics of porous sandwich FGM plates under hygro-thermal environments, Mechanics Based Design of Structures and Machines (2022) 1--27. \url{https://doi.org/10.1080/15397734.2022.2140164}
+
+\bibitem{pham2022}
+Q.H.~Pham, P.C.~Nguyen, Free vibration response of auxetic honeycomb sandwich plates using an improved higher-order ES-MITC3 element and artificial neural network, Thin-Walled Structures 175 (2022) 109203. \url{https://doi.org/10.1016/j.tws.2022.109203}
+
+\bibitem{tran2021}
+T.T.~Tran, P.C.~Nguyen, Q.H.~Pham, Vibration analysis of FGM plates in thermal environment resting on elastic foundation using ES-MITC3 element and prediction of ANN, Case Studies in Thermal Engineering 24 (2021) 100852. \url{https://doi.org/10.1016/j.csite.2021.100852}
+
+\bibitem{turan2023}
+M.~Turan, E.~Uzun Yaylac{\i}, Free vibration and buckling of functionally graded porous beams using analytical, finite element, and artificial neural network methods, Archive of Applied Mechanics 93~(4) (2023) 1351--1372. \url{https://doi.org/10.1007/s00419-022-02332-w}
+
+\bibitem{raissi2019}
+M.~Raissi, P.~Perdikaris, G.E.~Karniadakis, Physics-informed neural networks: A deep learning framework for solving forward and inverse problems involving nonlinear partial differential equations, Journal of Computational Physics 378 (2019) 686--707. \url{https://doi.org/10.1016/j.jcp.2018.10.045}
+
+\bibitem{karniadakis2021}
+G.E.~Karniadakis, I.G.~Kevrekidis, L.~Lu, P.~Perdikaris, S.~Wang, L.~Yang, Physics-informed machine learning, Nature Reviews Physics 3~(6) (2021) 422--440. \url{https://doi.org/10.1038/s42254-021-00314-5}
+
+\bibitem{reissner1945}
+E.~Reissner, The effect of transverse shear deformation on the bending of elastic plates, Journal of Applied Mechanics 12~(2) (1945) A69--A77.
+
+\bibitem{mindlin1951}
+R.D.~Mindlin, Influence of rotatory inertia and shear on flexural motions of isotropic, elastic plates, Journal of Applied Mechanics 18~(1) (1951) 31--38.
+
+\end{thebibliography}
 
 \end{document}
