@@ -81,6 +81,15 @@ class ModelCDigitalTwinEngine:
         self.th_model.eval()
         self.th_mu = np.asarray(b_th["mu"], dtype=np.float32)
         self.th_sd = np.asarray(b_th["sd"], dtype=np.float32)
+        uq_csv = os.path.join(BASE_DIR, "results", "pinn_ablation_uq_modelC", "uq_ensemble_calibration_modelC.csv")
+        if os.path.exists(uq_csv):
+            df_uqc = pd.read_csv(uq_csv)
+            id_m = float(df_uqc["ID_Mean_Sigma_pct"].mean())
+            ood_m = float(df_uqc["OOD_Mean_Sigma_pct"].mean())
+            self.ood_green_thr = id_m + 0.55 * (ood_m - id_m)
+            self.ood_warn_thr = id_m + 0.85 * (ood_m - id_m)
+        else:
+            self.ood_green_thr, self.ood_warn_thr = 14.0, 20.0
         self.load_time_s = time.time() - t0
 
     def _eval_mech_uq(self, df):
@@ -147,9 +156,11 @@ class ModelCDigitalTwinEngine:
         mean_sig = float(np.mean(sig_pct[0]))
         dr = d_mm / min(a_mm, b_mm)
         ar = max(a_mm / b_mm, b_mm / a_mm)
-        if mean_sig <= 10.5 and dr <= 0.36 and ar <= 2.1:
+        id_thr = getattr(self, "ood_green_thr", 14.0)
+        warn_thr = getattr(self, "ood_warn_thr", 20.0)
+        if mean_sig <= id_thr and dr <= 0.36 and ar <= 2.1:
             ood_status, ood_color = "IN-DISTRIBUTION (TRUSTED)", "#10b981"
-        elif mean_sig <= 15.0 and dr <= 0.45:
+        elif mean_sig <= warn_thr and dr <= 0.45:
             ood_status, ood_color = "BOUNDARY CAUTION (MODERATE UQ)", "#f59e0b"
         else:
             ood_status, ood_color = "OUT-OF-DISTRIBUTION (HIGH UQ)", "#ef4444"
@@ -399,7 +410,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
     <h2>3. Live Gradient Inverse Design</h2>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
       <div class="ctrl"><label>Target f<sub>1</sub>* (Hz)</label><input type="number" id="inv_f1" value="4000" min="1800" max="8500" step="100"></div>
-      <div class="ctrl"><label>Min &Delta;T<sub>cr</sub> (K)</label><input type="number" id="inv_dtcr" value="1800" min="400" max="3500" step="100"></div>
+      <div class="ctrl"><label>Min Buckling SF &lambda;<sub>cr</sub></label><input type="number" id="inv_sf" value="5.0" min="2.0" max="12.0" step="0.5"></div>
     </div>
     <button class="btn btn-alt" id="invBtn" onclick="runInverse()">Optimize Min-Mass Plate &amp; Apply</button>
     <div id="invOut" class="note"></div>
@@ -568,7 +579,7 @@ async function runInverse() {
     method:"POST", headers:{"Content-Type":"application/json"},
     body:JSON.stringify({
       target_f1_Hz: parseFloat(document.getElementById("inv_f1").value),
-      min_dT_cr_K: parseFloat(document.getElementById("inv_dtcr").value),
+      min_dT_cr_K: parseFloat(document.getElementById("inv_sf").value) * Math.max(cfg.dT_K, 250.0),
       d_hole_mm: cfg.d_hole_mm, BC: cfg.BC, a_mm: cfg.a_mm, b_mm: cfg.b_mm
     })
   });

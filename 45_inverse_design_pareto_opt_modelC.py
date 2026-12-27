@@ -137,8 +137,14 @@ class CoupledDesignEvaluator:
 
         df["f1_T250_Hz"] = pos_p[:, 0]
         df["dT_cr_K"] = pos_p[:, 1]
+        df["SF_buck_250K"] = pos_p[:, 1] / DT_OPER_K  # Linear-elastic buckling safety factor at 250 K barrier load
         df["w_th_250_um"] = w_th_p
         df["s_top_th_MPa"] = pos_p[:, 2]
+        # Exact 1D conduction peak Al skin temperature (must stay far below Al melting 933 K / softening 600 K)
+        df["T_Al_max_K"] = [
+            m43.build_28_layers_parametric(r["h_mm"] * 1e-3, r["core_frac"], r["n_grad"], DT_OPER_K, mode=THERMO_MODE)[3]["T"]
+            for _, r in df.iterrows()
+        ]
         return df
 
 
@@ -162,7 +168,7 @@ def extract_pareto_mask(mass, f1_hot, dt_cr):
 # ==============================================================================
 # 3. GRADIENT-BASED INVERSE DESIGN THROUGH EXACT COUPLED PINN (TARGET f1=4000 Hz)
 # ==============================================================================
-def run_inverse_design(evaluator: CoupledDesignEvaluator, target_f1_Hz=4000.0, d_hole_mm=20.0, min_dT_cr_K=1800.0):
+def run_inverse_design(evaluator: CoupledDesignEvaluator, target_f1_Hz=4000.0, d_hole_mm=20.0, min_sf_buck=5.0):
     """
     Smooth Adam optimization over unconstrained logits -> (h_mm, core_frac, log_n)
     using exact central-difference gradients through the coupled UQ + Thermo PINNs.
@@ -189,7 +195,7 @@ def run_inverse_design(evaluator: CoupledDesignEvaluator, target_f1_Hz=4000.0, d
         # Exact target f1 hit + min mass + smooth barrier penalties on thermal & UQ safety margins
         loss_f1 = 250.0 * (((f1 - target_f1_Hz) / target_f1_Hz) ** 2)
         loss_mass = 1.0 * (mass / 200.0)
-        pen_th = 40.0 * (np.maximum(0.0, (min_dT_cr_K - dtcr) / min_dT_cr_K) ** 2)
+        pen_th = 40.0 * (np.maximum(0.0, (min_sf_buck - dtcr / DT_OPER_K) / min_sf_buck) ** 2)
         pen_w = 20.0 * (np.maximum(0.0, (w_ucb - 25.0) / 25.0) ** 2)
         pen_s = 20.0 * (np.maximum(0.0, (st_ucb - 35.0) / 35.0) ** 2)
         return loss_f1 + loss_mass + pen_th + pen_w + pen_s, ev
@@ -375,11 +381,14 @@ if __name__ == "__main__":
     t_sweep = time.time() - t0
 
     # 95% UQ-Safe Reliability Constraints
+    # Physically realizable 95% UQ-safe constraints (strength, Al temperature << 933 K melt, elastic buckling SF >= 4.0)
     m_feas = (
         (df_all["w_ucb95_um"] <= 25.0)
         & (df_all["s_top_ucb95_MPa"] <= 38.0)
-        & (df_all["dT_cr_K"] >= 1200.0)
-        & (df_all["f1_sig_pct"] <= 3.5)
+        & (df_all["s_bot_ucb95_MPa"] <= 25.0)
+        & (df_all["T_Al_max_K"] <= 400.0)
+        & (df_all["SF_buck_250K"] >= 4.0)
+        & (df_all["f1_sig_pct"] <= 4.5)
     )
     df_feas = df_all[m_feas].copy().reset_index(drop=True)
     p_mask = extract_pareto_mask(df_feas["Mass_g"].values, df_feas["f1_T250_Hz"].values, df_feas["dT_cr_K"].values)
@@ -399,10 +408,10 @@ if __name__ == "__main__":
 
     # --- PART 2: Gradient-Based Inverse Design (Exact f1* = 4000 Hz, D = 20 mm, Min Mass) ---
     print("\n=== PART 2: DIFFERENTIABLE GRADIENT INVERSE DESIGN (Target f1 = 4000.0 Hz, D = 20 mm, Min Mass) ===")
-    p4_row, df_inv_hist, t_inv = run_inverse_design(evaluator, target_f1_Hz=4000.0, d_hole_mm=20.0, min_dT_cr_K=1800.0)
+    p4_row, df_inv_hist, t_inv = run_inverse_design(evaluator, target_f1_Hz=4000.0, d_hole_mm=20.0, min_sf_buck=5.0)
     print(
         f"  Converged in {t_inv:.2f} s -> h={p4_row['h_mm']:.3f} mm, cf={p4_row['core_frac']:.3f}, n={p4_row['n_grad']:.3f} | "
-        f"Mass={p4_row['Mass_g']:.2f} g | PINN f1={p4_row['f1_Hz']:.1f} Hz (target 4000.0) | dT_cr={p4_row['dT_cr_K']:.0f} K"
+        f"Mass={p4_row['Mass_g']:.2f} g | PINN f1={p4_row['f1_Hz']:.1f} Hz (target 4000.0) | Elastic SF_buck={p4_row['SF_buck_250K']:.2f}x | T_Al_max={p4_row['T_Al_max_K']:.1f} K (<<933K)"
     )
 
     # Also evaluate Model C baseline for direct comparison

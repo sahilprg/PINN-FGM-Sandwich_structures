@@ -163,22 +163,72 @@ def build_topology_quadrature(topo):
 # ==============================================================================
 # 3. TOPOLOGY-AWARE LOCKING-FREE SHIMPI-MINDLIN DEM-PINN (ZERO DATA)
 # ==============================================================================
+def build_holes_rim_collocation(holes, n_pts_per_hole=72):
+    """Exact parametric rim points, outward unit normals (nx, ny), and tangents (tx, ty) for arbitrary ellipses/circles."""
+    pts_l, nx_l, ny_l, tx_l, ty_l = [], [], [], [], []
+    th = np.linspace(0.0, 2.0 * math.pi, n_pts_per_hole, endpoint=False)
+    for hl in holes:
+        cx, cy, rx, ry = hl["cx"], hl["cy"], hl["rx"], hl["ry"]
+        phi = math.radians(hl["phi_deg"])
+        cp, sp = math.cos(phi), math.sin(phi)
+        u, v = rx * np.cos(th), ry * np.sin(th)
+        x = cx + cp * u - sp * v
+        y = cy + sp * u + cp * v
+        du, dv = -rx * np.sin(th), ry * np.cos(th)
+        dx, dy = cp * du - sp * dv, sp * du + cp * dv
+        ds = np.hypot(dx, dy)
+        tx, ty = dx / ds, dy / ds
+        nx, ny = ty, -tx
+        pts_l.append(np.column_stack([x, y]))
+        nx_l.append(nx.reshape(-1, 1)); ny_l.append(ny.reshape(-1, 1))
+        tx_l.append(tx.reshape(-1, 1)); ty_l.append(ty.reshape(-1, 1))
+    return (
+        torch.tensor(np.vstack(pts_l), dtype=torch.float64, requires_grad=True),
+        torch.tensor(np.vstack(nx_l), dtype=torch.float64),
+        torch.tensor(np.vstack(ny_l), dtype=torch.float64),
+        torch.tensor(np.vstack(tx_l), dtype=torch.float64),
+        torch.tensor(np.vstack(ty_l), dtype=torch.float64),
+    )
+
+
+def eval_rim_traction_loss(model, xy_rim, nx, ny, tx, ty, D_eff, S_exact, M_ref, a_plate):
+    wb, ws = model.forward_wb_ws(xy_rim)
+    gwb = torch.autograd.grad(wb, xy_rim, torch.ones_like(wb), create_graph=True)[0]
+    gws = torch.autograd.grad(ws, xy_rim, torch.ones_like(ws), create_graph=True)[0]
+    thx, thy = gwb[:, 0:1], gwb[:, 1:2]
+    gx, gy = gws[:, 0:1], gws[:, 1:2]
+    gtx = torch.autograd.grad(thx, xy_rim, torch.ones_like(thx), create_graph=True)[0]
+    gty = torch.autograd.grad(thy, xy_rim, torch.ones_like(thy), create_graph=True)[0]
+    kxx, kyy = gtx[:, 0:1], gty[:, 1:2]
+    kxy = gtx[:, 1:2] + gty[:, 0:1]
+    Mxx = D_eff * (kxx + NU * kyy)
+    Myy = D_eff * (kyy + NU * kxx)
+    Mxy = 0.5 * D_eff * (1.0 - NU) * kxy
+    Mnn = (nx ** 2) * Mxx + (ny ** 2) * Myy + 2.0 * nx * ny * Mxy
+    Mnt = nx * tx * Mxx + ny * ty * Myy + (nx * ty + ny * tx) * Mxy
+    Qn = S_exact * (nx * gx + ny * gy)
+    loss_r = torch.mean((Mnn / M_ref) ** 2)
+    Mtt = (tx ** 2) * Mxx + (ty ** 2) * Myy + 2.0 * tx * ty * Mxy
+    ratio_nn_tt = float(torch.max(torch.abs(Mnn)).detach().item() / max(float(torch.max(torch.abs(Mtt)).detach().item()), 1e-12) * 100.0)
+    return loss_r, ratio_nn_tt
+
+
 class TopologyShimpiDEM(nn.Module):
-    def __init__(self, a, b, holes, W_scale, eps_shear, hidden=36):
+    def __init__(self, a, b, holes, W_scale, eps_shear, hidden=40):
         super().__init__()
         self.a, self.b = float(a), float(b)
         self.holes = holes
         self.W_scale = float(W_scale)
         self.eps_shear = float(eps_shear)
-        in_dim = 2 + 4 * len(holes)
+        in_dim = 2 + 8 * len(holes)
         self.net_b = nn.Sequential(
             nn.Linear(in_dim, hidden), nn.Tanh(),
             nn.Linear(hidden, hidden), nn.Tanh(),
             nn.Linear(hidden, 1),
         )
         self.net_s = nn.Sequential(
-            nn.Linear(in_dim, 20), nn.Tanh(),
-            nn.Linear(20, 1),
+            nn.Linear(in_dim, 24), nn.Tanh(),
+            nn.Linear(24, 1),
         )
 
     def _features(self, xy):
@@ -194,15 +244,17 @@ class TopologyShimpiDEM(nn.Module):
             c_p, s_p = math.cos(phi), math.sin(phi)
             dxl = dx * c_p + dy * s_p
             dyl = -dx * s_p + dy * c_p
-            # Normalized elliptical coords & bounded angular harmonics (captures sharp ellipse-tip Kt)
             ux = dxl / h["rx"]
             uy = dyl / h["ry"]
             rho2 = ux ** 2 + uy ** 2 + 1e-12
             rho = torch.sqrt(rho2)
-            c2 = (ux ** 2 - uy ** 2) / rho2
-            s2 = (2.0 * ux * uy) / rho2
-            inv_s = 1.0 / (rho + 0.60)
-            feats.extend([torch.log(rho + 0.60), inv_s, c2 * (inv_s ** 2), s2 * (inv_s ** 2)])
+            # Exact nonsingular exterior harmonics (rho >= 1 everywhere on plate & rim)
+            inv1 = 1.0 / rho
+            inv2 = 1.0 / rho2
+            c1, s1 = ux / rho, uy / rho
+            c2, s2 = (ux ** 2 - uy ** 2) / rho2, (2.0 * ux * uy) / rho2
+            c4, s4 = c2 ** 2 - s2 ** 2, 2.0 * c2 * s2
+            feats.extend([torch.log(rho), inv1, c1 * inv1, s1 * inv1, c2 * inv2, s2 * inv2, c4 * inv2, s4 * inv2])
         return xn, yn, torch.cat(feats, dim=-1)
 
     def forward_wb_ws(self, xy):
@@ -441,7 +493,7 @@ if __name__ == "__main__":
             xy_q, w_q, area_net = build_topology_quadrature(topo)
             area_err = (w_q.sum() / area_net - 1.0) * 100.0
             p0_pa = LOAD_N / area_net
-            W_scale = p0_pa * (A_PLATE ** 4) / D_eff
+            W_scale = p0_pa * (A_PLATE ** 4) / (240.0 * D_eff)
 
             # Live ANSYS truth (post-hoc verification ONLY)
             ans = solve_ansys_topology(mapdl, layers, topo, p0_pa)
@@ -450,20 +502,31 @@ if __name__ == "__main__":
             xy_t = torch.tensor(xy_q, dtype=torch.float64, requires_grad=True)
             wt_t = torch.tensor(w_q.reshape(-1, 1), dtype=torch.float64)
 
+            xy_rt, nx_rt, ny_rt, tx_rt, ty_rt = build_holes_rim_collocation(topo["holes"], n_pts_per_hole=72)
+            M_ref_rim = p0_pa * (A_PLATE ** 2) * 0.05
+            LAM_RIM = 0.015
+
             t0 = time.time()
-            m_stat = TopologyShimpiDEM(A_PLATE, B_PLATE, topo["holes"], W_scale, eps_shear, hidden=36)
-            opt_a = torch.optim.Adam(m_stat.parameters(), lr=6e-3)
+            m_stat = TopologyShimpiDEM(A_PLATE, B_PLATE, topo["holes"], W_scale, eps_shear, hidden=40)
+
+            def static_total_loss():
+                pi_e = eval_dem_energy(m_stat, xy_t, wt_t, p0_pa, area_net, D_eff, S_exact, m_bar, I2, True)[0]
+                l_r, _ = eval_rim_traction_loss(m_stat, xy_rt, nx_rt, ny_rt, tx_rt, ty_rt, D_eff, S_exact, M_ref_rim, A_PLATE)
+                return pi_e + LAM_RIM * l_r
+
+            opt_a = torch.optim.Adam(m_stat.parameters(), lr=5e-3)
             for _ in range(100):
                 opt_a.zero_grad()
-                pi = eval_dem_energy(m_stat, xy_t, wt_t, p0_pa, area_net, D_eff, S_exact, m_bar, I2, True)[0]
+                pi = static_total_loss()
                 pi.backward()
                 opt_a.step()
-            opt_l = torch.optim.LBFGS(m_stat.parameters(), lr=1.0, max_iter=260, history_size=60, line_search_fn="strong_wolfe")
-            opt_l.step(lambda: (opt_l.zero_grad(), (pi := eval_dem_energy(m_stat, xy_t, wt_t, p0_pa, area_net, D_eff, S_exact, m_bar, I2, True)[0]).backward(), pi)[2])
+            opt_l = torch.optim.LBFGS(m_stat.parameters(), lr=1.0, max_iter=280, history_size=60, line_search_fn="strong_wolfe")
+            opt_l.step(lambda: (opt_l.zero_grad(), (pi := static_total_loss()).backward(), pi)[2])
+            _, rim_nn_ratio = eval_rim_traction_loss(m_stat, xy_rt, nx_rt, ny_rt, tx_rt, ty_rt, D_eff, S_exact, M_ref_rim, A_PLATE)
             t_stat = time.time() - t0
 
             t1 = time.time()
-            m_mod = TopologyShimpiDEM(A_PLATE, B_PLATE, topo["holes"], W_scale, eps_shear, hidden=36)
+            m_mod = TopologyShimpiDEM(A_PLATE, B_PLATE, topo["holes"], W_scale, eps_shear, hidden=40)
             m_mod.load_state_dict(m_stat.state_dict())
             opt_lm = torch.optim.LBFGS(m_mod.parameters(), lr=1.0, max_iter=150, history_size=60, line_search_fn="strong_wolfe")
             om2_ref = (2.0 * math.pi * 3000.0) ** 2
@@ -495,7 +558,7 @@ if __name__ == "__main__":
             print(f"  DEM solve : static {t_stat:.1f} s | modal {t_mod:.1f} s (0% ANSYS training data)")
             print(f"  w_max     : DEM = {w_pk_d:7.4f} um  vs ANSYS = {w_pk_a:7.4f} um  ({ew:+.3f}%) | Field R^2 = {r2_w:.6f}")
             print(f"  f1        : DEM = {f1_dem:7.2f} Hz  vs ANSYS = {ans['f1_Hz']:7.2f} Hz  ({ef:+.3f}%) | Mode-1 R^2 = {r2_phi:.6f}")
-            print(f"  s_top     : DEM = {st_pk_d:7.3f} MPa vs ANSYS = {st_pk_a:7.3f} MPa ({es:+.3f}%) | Corner R^2 = {r2_st:.5f}")
+            print(f"  s_top     : DEM = {st_pk_d:7.3f} MPa vs ANSYS = {st_pk_a:7.3f} MPa ({es:+.3f}%) | Corner R^2 = {r2_st:.5f} | Rim |M_nn|/|M_tt| = {rim_nn_ratio:.2f}%")
             print(f"  s_bot     : DEM = {sb_pk_d:7.3f} MPa vs ANSYS = {sb_pk_a:7.3f} MPa | top/bot ratio = {st_pk_d/sb_pk_d:.3f}")
 
             row = {
@@ -504,7 +567,7 @@ if __name__ == "__main__":
                 "w_DEM_um": w_pk_d, "w_ANSYS_um": w_pk_a, "w_err_pct": ew, "Field_R2_w": r2_w,
                 "f1_DEM_Hz": f1_dem, "f1_ANSYS_Hz": ans["f1_Hz"], "f1_err_pct": ef, "Field_R2_Mode1": r2_phi,
                 "s_top_DEM_MPa": st_pk_d, "s_top_ANSYS_MPa": st_pk_a, "s_top_err_pct": es, "Field_R2_s_top": r2_st,
-                "s_bot_DEM_MPa": sb_pk_d, "s_bot_ANSYS_MPa": sb_pk_a,
+                "s_bot_DEM_MPa": sb_pk_d, "s_bot_ANSYS_MPa": sb_pk_a, "FreeRim_Mnn_over_Mtt_pct": rim_nn_ratio,
                 "Static_Time_s": t_stat, "Modal_Time_s": t_mod,
             }
             summary_rows.append(row)

@@ -47,7 +47,8 @@ def run_msup_sweep(mapdl, zeta: float, f_start: float, f_end: float, n_sub: int,
     # 1. Reduced MSUP harmonic solve (ANTYPE,HARMIC,NEW automatically resets EXPASS=OFF)
     mapdl.slashsolu()
     mapdl.antype("HARMIC", "NEW")
-    mapdl.hropt("MSUP", N_MODES)
+    mapdl.hropt("MSUP", 0)
+    mapdl.resvec("ON")
     mapdl.hrout("ON")
     mapdl.outres("ERASE")
     mapdl.outres("ALL", "ALL")
@@ -170,6 +171,7 @@ try:
     mapdl.slashsolu()
     mapdl.antype("MODAL")
     mapdl.modopt("LANB", N_MODES, 1.0)
+    mapdl.resvec("ON")
     mapdl.mxpand(N_MODES, "", "", "NO")
     mapdl.solve()
     mapdl.finish()
@@ -190,7 +192,7 @@ try:
     mapdl.finish()
 
     f1_hz = modal_freqs[0]
-    f5_hz = modal_freqs[4]  # Second symmetric peak (~15140.61 Hz)
+    f6_hz = modal_freqs[5]  # Second symmetric peak (1,3)+(3,1) (~16037 Hz)
 
     # ------------------------------------------------------------------
     # Step 3: MSUP Harmonic Sweeps for zeta = 1%, 2%, 5%
@@ -203,8 +205,8 @@ try:
         f_b, a_b, p_b = run_msup_sweep(mapdl, zeta, 0.0, 18000.0, 180, mon_node)
         # Fine zoom around Mode 1 (5 Hz steps -> substep 60 hits f1_hz exactly)
         f_z1, a_z1, p_z1 = run_msup_sweep(mapdl, zeta, f1_hz - 300.0, f1_hz + 300.0, 120, mon_node)
-        # Fine zoom around Mode 5 (10 Hz steps -> substep 30 hits f5_hz exactly)
-        f_z5, a_z5, p_z5 = run_msup_sweep(mapdl, zeta, f5_hz - 300.0, f5_hz + 300.0, 60, mon_node)
+        # Fine zoom around Mode 6 (10 Hz steps -> substep 30 hits f6_hz exactly)
+        f_z5, a_z5, p_z5 = run_msup_sweep(mapdl, zeta, f6_hz - 300.0, f6_hz + 300.0, 120, mon_node)
 
         f_all = np.concatenate([f_b, f_z1, f_z5])
         a_all = np.concatenate([a_b, a_z1, a_z5])
@@ -225,7 +227,7 @@ try:
         daf_pk = w_pk_um / w_static_um
         daf_sdof = 1.0 / (2.0 * zeta * math.sqrt(1.0 - zeta ** 2))
 
-        # Also check Mode 5 peak (f > 10 kHz)
+        # Also check Mode 6 peak (f > 10 kHz)
         hi_mask = f_all > 10000.0
         f_hi_pk = float(f_all[hi_mask][np.argmax(a_all[hi_mask])])
         w_hi_pk = float(np.max(a_all[hi_mask]))
@@ -246,7 +248,8 @@ try:
     # ------------------------------------------------------------------
     mapdl.slashsolu()
     mapdl.antype("HARMIC", "NEW")
-    mapdl.hropt("MSUP", N_MODES)
+    mapdl.hropt("MSUP", 0)
+    mapdl.resvec("ON")
     mapdl.hrout("ON")
     mapdl.outres("ERASE")
     mapdl.outres("ALL", "ALL")
@@ -321,7 +324,7 @@ try:
 
     ax1.axhline(w_static_um, color="k", ls="--", lw=1.0, label=rf"Static $w_{{\max}} = {w_static_um:.2f}\,\mu$m")
     ax1.axvline(f1_hz / 1000.0, color="gray", ls=":", lw=1.0)
-    ax1.axvline(f5_hz / 1000.0, color="gray", ls=":", lw=1.0)
+    ax1.axvline(f6_hz / 1000.0, color="gray", ls=":", lw=1.0)
     ax1.set_ylabel(r"Peak Deflection Amplitude $|w|$ ($\mu$m)", fontsize=10)
     ax1.set_title(
         r"Model C (0.5 mm Mesh, SSSS) Harmonic Forced Vibration FRF ($F_0 = 500$ N Uniform Pressure)",
@@ -331,7 +334,7 @@ try:
     ax1.legend(loc="upper right", fontsize=9)
 
     ax2.axvline(f1_hz / 1000.0, color="gray", ls=":", lw=1.0)
-    ax2.axvline(f5_hz / 1000.0, color="gray", ls=":", lw=1.0)
+    ax2.axvline(f6_hz / 1000.0, color="gray", ls=":", lw=1.0)
     ax2.set_xlabel("Excitation Frequency $f$ (kHz)", fontsize=10)
     ax2.set_ylabel("Phase (deg)", fontsize=10)
     ax2.set_yticks([-180, -90, 0, 90, 180])

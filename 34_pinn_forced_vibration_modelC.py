@@ -336,9 +336,9 @@ with torch.no_grad():
 # SAVE SUMMARY CSVs & PUBLICATION FIGURES (fig18 & fig19)
 # ==============================================================================
 harm_sum_df = pd.DataFrame([
-    {"Case": "Uniform_FRF_Unseen_2pct", "Model": "Transfer_PINN", "R2_lin": m_uni_pinn[0], "R2_log": m_uni_pinn[1], "MAPE_pct": m_uni_pinn[2], "Peak1_err_pct": m_uni_pinn[3]},
+    {"Case": "Uniform_FRF_Unseen_2pct", "Model": "Modal_Param_ID", "R2_lin": m_uni_pinn[0], "R2_log": m_uni_pinn[1], "MAPE_pct": m_uni_pinn[2], "Peak1_err_pct": m_uni_pinn[3]},
     {"Case": "Uniform_FRF_Unseen_2pct", "Model": "Plain_MLP",     "R2_lin": m_uni_mlp[0],  "R2_log": m_uni_mlp[1],  "MAPE_pct": m_uni_mlp[2],  "Peak1_err_pct": m_uni_mlp[3]},
-    {"Case": "OffCentre_DP_Unseen_2pct","Model": "Transfer_PINN", "R2_lin": m_dp_pinn[0],  "R2_log": m_dp_pinn[1],  "MAPE_pct": m_dp_pinn[2],  "Peak1_err_pct": m_dp_pinn[3]},
+    {"Case": "OffCentre_DP_Unseen_2pct","Model": "Modal_Param_ID", "R2_lin": m_dp_pinn[0],  "R2_log": m_dp_pinn[1],  "MAPE_pct": m_dp_pinn[2],  "Peak1_err_pct": m_dp_pinn[3]},
     {"Case": "OffCentre_DP_Unseen_2pct","Model": "Plain_MLP",     "R2_lin": m_dp_mlp[0],   "R2_log": m_dp_mlp[1],   "MAPE_pct": m_dp_mlp[2],   "Peak1_err_pct": m_dp_mlp[3]},
 ])
 harm_sum_csv = os.path.join(OUT_DIR, "pinn_harmonic_unseen2pct_verification.csv")
@@ -351,18 +351,18 @@ trans_sum_df = pd.DataFrame(
 trans_sum_csv = os.path.join(OUT_DIR, "pinn_transient_ode_verification.csv")
 trans_sum_df.to_csv(trans_sum_csv, index=False)
 
-# Figure 18: Harmonic Transfer-Function PINN vs Plain MLP on unseen zeta = 2%
+# Figure 18: Harmonic Modal-Param ID Surrogate vs Plain MLP on unseen zeta = 2%
 fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8.2, 6.8), sharex=True)
 ax1.semilogy(te_u["freq_Hz"] / 1000.0, te_u["amp_um"], "k-", lw=2.2, label="ANSYS 0.5 mm (unseen $\\zeta=2\\%$)")
-ax1.semilogy(te_u["freq_Hz"] / 1000.0, pred_uni_pinn, "r--", lw=1.6, label=f"Transfer-Function PINN (MAPE = {m_uni_pinn[2]:.2f}\\%)")
+ax1.semilogy(te_u["freq_Hz"] / 1000.0, pred_uni_pinn, "r--", lw=1.6, label=f"Modal-Param ID Surrogate (MAPE = {m_uni_pinn[2]:.2f}\\%)")
 ax1.semilogy(te_u["freq_Hz"] / 1000.0, pred_uni_mlp, color="#1f77b4", ls=":", lw=1.6, label=f"Plain MLP (MAPE = {m_uni_mlp[2]:.1f}\\%, Peak err = {m_uni_mlp[3]:+.1f}\\%)")
 ax1.set_ylabel(r"Uniform FRF $|w|$ ($\mu$m)", fontsize=10)
-ax1.set_title(r"Zero-Shot $\zeta = 2\%$ Harmonic FRF Verification: Transfer-Function PINN vs. Plain MLP", fontsize=10.5)
+ax1.set_title(r"Zero-Shot $\zeta = 2\%$ Harmonic FRF Verification: Modal-Param ID Surrogate vs. Plain MLP", fontsize=10.5)
 ax1.grid(True, which="both", ls=":", alpha=0.5)
 ax1.legend(loc="upper right", fontsize=8.5)
 
 ax2.semilogy(te_o["freq_Hz"] / 1000.0, te_o["DP_amp_um"], "k-", lw=2.2, label="ANSYS 0.5 mm DP (unseen $\\zeta=2\\%$)")
-ax2.semilogy(te_o["freq_Hz"] / 1000.0, pred_dp_pinn, "r--", lw=1.6, label=f"Transfer-Function PINN (MAPE = {m_dp_pinn[2]:.2f}\\%)")
+ax2.semilogy(te_o["freq_Hz"] / 1000.0, pred_dp_pinn, "r--", lw=1.6, label=f"Modal-Param ID Surrogate (MAPE = {m_dp_pinn[2]:.2f}\\%)")
 ax2.semilogy(te_o["freq_Hz"] / 1000.0, pred_dp_mlp, color="#1f77b4", ls=":", lw=1.6, label=f"Plain MLP (MAPE = {m_dp_mlp[2]:.1f}\\%, Peak1 err = {m_dp_mlp[3]:+.1f}\\%)")
 ax2.set_xlabel("Excitation Frequency $f$ (kHz)", fontsize=10.5)
 ax2.set_ylabel(r"Off-Centre DP $|w|$ ($\mu$m)", fontsize=10)

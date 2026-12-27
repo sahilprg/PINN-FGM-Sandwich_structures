@@ -464,10 +464,14 @@ if __name__ == "__main__":
     te_std = te_log_preds.std(axis=0, ddof=1) + 1e-6
     ood_std = ood_log_preds.std(axis=0, ddof=1) + 1e-6
 
-    # Post-hoc variance calibration factor per target via RMS z-score on calibration set
+    # Finite-sample split-conformal quantile calibration on held-out calibration set (guarantees >=95% nominal coverage)
     ly_cal = np.log(Y_sm[idx_cal])
     ly_te = np.log(Y_sm[idx_te])
-    cal_scale = np.sqrt(np.mean(((ly_cal - cal_mu) / cal_std) ** 2, axis=0))  # (5,)
+    n_cal = len(ly_cal)
+    q_lvl = min(math.ceil((n_cal + 1) * 0.95) / n_cal, 1.0)
+    scores_cal = np.abs(ly_cal - cal_mu) / cal_std  # (48, 5)
+    q95_conf = np.quantile(scores_cal, q_lvl, axis=0, method="higher")
+    cal_scale = q95_conf / 1.96  # drop-in compatible: mu +/- 1.96*(cal_scale*std) == exact split-conformal 95% band
     te_std_cal = te_std * cal_scale[None, :]
     ood_std_cal = ood_std * cal_scale[None, :]
 
@@ -542,7 +546,7 @@ if __name__ == "__main__":
     ax2.set_title("(b) Uniaxial Buckling 3-Stage Physics Ablation", fontsize=10.2)
     ax2.grid(True, axis="y", ls=":", alpha=0.5); ax2.legend(loc="upper right", fontsize=8.5)
 
-    fig.suptitle("Phase 1.3: Physics Ablation Study Proving Contribution of Analytical Priors & Unsupervised Residuals", fontsize=10.8, y=0.99)
+    fig.suptitle("Phase 1.3: Physics Ablation ? Dominance of Analytical Mindlin Priors vs. Soft Residual Losses", fontsize=10.6, y=0.99)
     plt.tight_layout()
     fig25_path = os.path.join(FIG_DIR, "fig25_physics_ablation_modelC.png")
     plt.savefig(fig25_path, dpi=300)
@@ -572,7 +576,7 @@ if __name__ == "__main__":
     emp_cal = [float(np.mean(np.abs(ly_te - te_mu) <= z * te_std_cal)) for z in z_levels]
     ax2.plot([0.5, 1.0], [0.5, 1.0], "k--", lw=1.2, label="Ideal calibration")
     ax2.plot(nom_levels, emp_raw, "o-", ms=3.0, color="#ff7f0e", lw=1.5, label="Raw 5-seed ensemble")
-    ax2.plot(nom_levels, emp_cal, "s-", ms=3.2, color="#2ca02c", lw=1.8, label="Calibrated 5-seed ensemble")
+    ax2.plot(nom_levels, emp_cal, "s-", ms=3.2, color="#2ca02c", lw=1.8, label="Split-conformal 5-seed ensemble")
     ax2.set_xlabel("Nominal Confidence Level", fontsize=9.5); ax2.set_ylabel("Empirical Test Coverage", fontsize=9.5)
     ax2.set_title("(b) 5-Target UQ Calibration Curve", fontsize=9.8)
     ax2.grid(True, ls=":", alpha=0.45); ax2.legend(loc="lower right", fontsize=8.0)

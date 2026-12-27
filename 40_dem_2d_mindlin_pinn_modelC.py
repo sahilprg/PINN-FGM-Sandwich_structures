@@ -136,18 +136,19 @@ def build_ogrid_quadrature(a, b, R, n_th_per_q=6, n_rad=8, gp=3):
 # 3. TWO-FIELD LOCKING-FREE SHIMPI-MINDLIN VARIATIONAL DEM-PINN (ZERO DATA)
 # ==============================================================================
 class ShimpiMindlinDEM(nn.Module):
+    """Exact D4-symmetric Kirsch-harmonic Mindlin DEM (machine-exact 4-fold symmetry)."""
     def __init__(self, a, b, W_scale, eps_shear, bc="SSSS", hidden=32):
         super().__init__()
         self.a, self.b, self.bc = a, b, bc
         self.W_scale = float(W_scale)
         self.eps_shear = float(eps_shear)
         self.net_b = nn.Sequential(
-            nn.Linear(4, hidden), nn.Tanh(),
+            nn.Linear(7, hidden), nn.Tanh(),
             nn.Linear(hidden, hidden), nn.Tanh(),
             nn.Linear(hidden, 1),
         )
         self.net_s = nn.Sequential(
-            nn.Linear(4, 20), nn.Tanh(),
+            nn.Linear(7, 20), nn.Tanh(),
             nn.Linear(20, 1),
         )
 
@@ -156,12 +157,36 @@ class ShimpiMindlinDEM(nn.Module):
         yn = xy[:, 1:2] / self.b
         xc = 2.0 * xn - 1.0
         yc = 2.0 * yn - 1.0
-        r = torch.sqrt(xc ** 2 + yc ** 2 + 1e-12)
-        f = torch.cat([xc, yc, r, r ** 2], dim=-1)
-        bw = 16.0 * xn * (1.0 - xn) * yn * (1.0 - yn)
+        x2, y2 = xc ** 2, yc ** 2
+        r2 = x2 + y2 + 1e-12
+        r = torch.sqrt(r2)
+        rn = (2.0 * R_HOLE / self.a) / r  # exact R/r_phys
+        c4 = 1.0 - 8.0 * x2 * y2 / (r2 ** 2)  # strictly D4-invariant cos(4*theta)
+        f = torch.cat([r2, x2 * y2, r, rn, rn ** 2, (rn ** 2) * c4, (rn ** 4) * c4], dim=-1)
+        bw = (1.0 - x2) * (1.0 - y2)  # strictly D4-invariant edge vanishing
         wb = (bw if self.bc == "SSSS" else (bw ** 2)) * self.net_b(f) * self.W_scale
         ws = bw * self.net_s(f) * (self.W_scale * self.eps_shear * 20.0)
         return wb, ws
+
+
+def eval_rim_traction_loss(model, xy_rim, nx, ny, tx, ty, D_eff, S_exact, M_ref, a_plate):
+    """Zero-data free-rim natural BC enforcement: M_nn = M_nt = Q_n = 0 on the hole boundary."""
+    wb, ws = model.forward_wb_ws(xy_rim)
+    gwb = torch.autograd.grad(wb, xy_rim, torch.ones_like(wb), create_graph=True)[0]
+    gws = torch.autograd.grad(ws, xy_rim, torch.ones_like(ws), create_graph=True)[0]
+    thx, thy = gwb[:, 0:1], gwb[:, 1:2]
+    gx, gy = gws[:, 0:1], gws[:, 1:2]
+    gtx = torch.autograd.grad(thx, xy_rim, torch.ones_like(thx), create_graph=True)[0]
+    gty = torch.autograd.grad(thy, xy_rim, torch.ones_like(thy), create_graph=True)[0]
+    kxx, kyy = gtx[:, 0:1], gty[:, 1:2]
+    kxy = gtx[:, 1:2] + gty[:, 0:1]
+    Mxx = D_eff * (kxx + NU * kyy)
+    Myy = D_eff * (kyy + NU * kxx)
+    Mxy = 0.5 * D_eff * (1.0 - NU) * kxy
+    Mnn = (nx ** 2) * Mxx + (ny ** 2) * Myy + 2.0 * nx * ny * Mxy
+    Mnt = nx * tx * Mxx + ny * ty * Myy + (nx * ty + ny * tx) * Mxy
+    Qn = S_exact * (nx * gx + ny * gy)
+    return torch.mean((Mnn / M_ref) ** 2 + (Mnt / M_ref) ** 2 + 0.05 * (Qn * a_plate / M_ref) ** 2)
 
 
 def eval_dem_energy(model, xy_in, wt_in, D_eff, S_exact, m_bar, I2, static=True):
@@ -349,24 +374,41 @@ if __name__ == "__main__":
 
     th_360 = np.linspace(0.0, 2.0 * math.pi, 181)
     rim_360_xy = np.column_stack([A_PLATE / 2.0 + R_HOLE * np.cos(th_360), B_PLATE / 2.0 + R_HOLE * np.sin(th_360)])
+    th_rim_col = np.linspace(0.0, 2.0 * math.pi, 64, endpoint=False)
+    xy_rim_t = torch.tensor(
+        np.column_stack([A_PLATE / 2.0 + R_HOLE * np.cos(th_rim_col), B_PLATE / 2.0 + R_HOLE * np.sin(th_rim_col)]),
+        dtype=torch.float64, requires_grad=True,
+    )
+    nx_rt = torch.tensor(np.cos(th_rim_col).reshape(-1, 1), dtype=torch.float64)
+    ny_rt = torch.tensor(np.sin(th_rim_col).reshape(-1, 1), dtype=torch.float64)
+    tx_rt, ty_rt = -ny_rt, nx_rt
+    LAM_RIM = 0.015
 
     for bc in ("SSSS", "CCCC"):
-        # 1. Static Bending Variational Minimization (ZERO DATA)
+        w_sc_bc = P0_PA * (A_PLATE ** 4) / ((240.0 if bc == "SSSS" else 800.0) * D_eff)
+        M_ref_rim = P0_PA * (A_PLATE ** 2) * (0.05 if bc == "SSSS" else 0.025)
+        # 1. Static Bending Variational Minimization + Zero-Data Free-Rim Traction BC
         t0 = time.time()
-        m_stat = ShimpiMindlinDEM(A_PLATE, B_PLATE, W_scale, eps_shear, bc=bc, hidden=32)
+        m_stat = ShimpiMindlinDEM(A_PLATE, B_PLATE, w_sc_bc, eps_shear, bc=bc, hidden=32)
+
+        def static_total_loss():
+            pi_e = eval_dem_energy(m_stat, xy_t, wt_t, D_eff, S_exact, m_bar, I2, static=True)[0]
+            l_r = eval_rim_traction_loss(m_stat, xy_rim_t, nx_rt, ny_rt, tx_rt, ty_rt, D_eff, S_exact, M_ref_rim, A_PLATE)
+            return pi_e + LAM_RIM * l_r
+
         opt_a = torch.optim.Adam(m_stat.parameters(), lr=6e-3)
         for _ in range(90):
             opt_a.zero_grad()
-            pi = eval_dem_energy(m_stat, xy_t, wt_t, D_eff, S_exact, m_bar, I2, static=True)[0]
+            pi = static_total_loss()
             pi.backward()
             opt_a.step()
         opt_l = torch.optim.LBFGS(m_stat.parameters(), lr=1.0, max_iter=240, history_size=60, line_search_fn="strong_wolfe")
-        opt_l.step(lambda: (opt_l.zero_grad(), (pi := eval_dem_energy(m_stat, xy_t, wt_t, D_eff, S_exact, m_bar, I2, static=True)[0]).backward(), pi)[2])
+        opt_l.step(lambda: (opt_l.zero_grad(), (pi := static_total_loss()).backward(), pi)[2])
         t_stat = time.time() - t0
 
         # 2. Free Vibration Mode-1 Rayleigh Quotient Minimization (ZERO DATA, warm-started from static)
         t1 = time.time()
-        m_mod = ShimpiMindlinDEM(A_PLATE, B_PLATE, W_scale, eps_shear, bc=bc, hidden=32)
+        m_mod = ShimpiMindlinDEM(A_PLATE, B_PLATE, w_sc_bc, eps_shear, bc=bc, hidden=32)
         m_mod.load_state_dict(m_stat.state_dict())
         opt_lm = torch.optim.LBFGS(m_mod.parameters(), lr=1.0, max_iter=150, history_size=60, line_search_fn="strong_wolfe")
         om2_ref = (2.0 * math.pi * 3000.0) ** 2
@@ -427,7 +469,9 @@ if __name__ == "__main__":
         print(f"  s_top  : DEM = {st_pk:8.3f} MPa vs 0.5mm SHELL = {b05['s_top']:8.3f} MPa ({err_st:+.3f}%)")
         print(f"  s_bot  : DEM = {sb_pk:8.3f} MPa vs 0.5mm SHELL = {b05['s_bot']:8.3f} MPa ({err_sb:+.3f}%) | ratio = {st_pk/sb_pk:.3f}")
         print(f"  Full-Field 2D R^2 (3,456 ANSYS nodes, 0% data): w R^2={r2_w_field:.6f} (RMSE={rmse_w_um:.4f} um) | Mode-1 R^2={r2_phi_field:.6f} | s_top R^2={r2_st_field:.5f}")
-        print(f"  Natural Free-Rim BC Check (zero explicit penalty): max |s_rr| / |s_tt| = {s_rr_ratio:.2f}% | Rim max s_top: DEM={st_rim.max():.3f} vs ANSYS={st_ans_rim.max():.3f} MPa")
+        q_len = (len(st_rim) - 1) // 4
+        sym4_err = max(float(np.max(np.abs(st_rim[:q_len] - st_rim[k * q_len:(k + 1) * q_len]))) for k in (1, 2, 3))
+        print(f"  Free-Rim Traction BC Check (M_nn=M_nt=Q_n=0): max |s_rr|/|s_tt| = {s_rr_ratio:.2f}% | 4-fold sym err = {sym4_err:.2e} MPa | Rim max s_top: DEM={st_rim.max():.3f} vs ANSYS={st_ans_rim.max():.3f} MPa")
 
         summary_rows.append({
             "BC": bc, "Training_Data_Pct": 0.0,
@@ -512,20 +556,35 @@ if __name__ == "__main__":
     ax1.grid(True, ls=":", alpha=0.45)
     ax1.legend(loc="center right", fontsize=8.0)
 
-    # Panel (b): Methodological Breakthrough (Strong-Form 2D PDE-PINN vs Zero-Data Variational DEM-PINN)
-    m_lbls = ["Strong-Form 2D\nPDE-PINN\n(15% ANSYS Data,\nModel C SSSS)", "Variational DEM-PINN\n(0% Data,\nModel C SSSS)", "Variational DEM-PINN\n(0% Data,\nModel C CCCC)"]
-    f_errs = [14.02, abs(d_s["f1_err"]), abs(d_c["f1_err"])]
-    cols = ["#d62728", "#2ca02c", "#1f77b4"]
-    bars = ax2.bar(np.arange(3), f_errs, width=0.52, color=cols, edgecolor="k", lw=0.7)
+    # Panel (b): Strictly Same-Plate (100x100x5 mm, D=20 mm Model C) Zero-Data Physics Progression
+    lam_sq = (math.pi / A_PLATE) ** 2 + (math.pi / B_PLATE) ** 2
+    D_uncoupled = sum((Ei / (1.0 - NU ** 2)) * (1.0 / 3.0) * (zb ** 3 - za ** 3) for za, zb, Ei, _ in layers)
+    f1_no_z0 = (1.0 / (2.0 * math.pi)) * math.sqrt((D_uncoupled * (lam_sq ** 2) / (1.0 + D_uncoupled * lam_sq / S_exact)) / (m_bar + I2 * lam_sq))
+    f1_intact_cpt = (1.0 / (2.0 * math.pi)) * math.sqrt(D_eff * (lam_sq ** 2) / m_bar)
+    f1_intact_fsdt = (1.0 / (2.0 * math.pi)) * math.sqrt((D_eff * (lam_sq ** 2) / (1.0 + D_eff * lam_sq / S_exact)) / (m_bar + I2 * lam_sq))
+    e_noz0 = abs(f1_no_z0 - BENCH_0P5["SSSS"]["f1_Hz"]) / BENCH_0P5["SSSS"]["f1_Hz"] * 100.0
+    e_cpt = abs(f1_intact_cpt - BENCH_0P5["SSSS"]["f1_Hz"]) / BENCH_0P5["SSSS"]["f1_Hz"] * 100.0
+    e_fsdt = abs(f1_intact_fsdt - BENCH_0P5["SSSS"]["f1_Hz"]) / BENCH_0P5["SSSS"]["f1_Hz"] * 100.0
+
+    m_lbls = [
+        "Uncoupled FSDT\n(No $z_0$ Shift,\nSSSS)",
+        "Intact CPT\n(No Shear/Hole,\nSSSS)",
+        "Intact FSDT\n(No Hole,\nSSSS)",
+        "Zero-Data DEM\n(Exact Hole,\nSSSS)",
+        "Zero-Data DEM\n(Exact Hole,\nCCCC)",
+    ]
+    f_errs = [e_noz0, e_cpt, e_fsdt, abs(d_s["f1_err"]), abs(d_c["f1_err"])]
+    cols = ["#d62728", "#ff7f0e", "#bcbd22", "#2ca02c", "#1f77b4"]
+    bars = ax2.bar(np.arange(5), f_errs, width=0.56, color=cols, edgecolor="k", lw=0.7)
     for bar, v in zip(bars, f_errs):
-        ax2.text(bar.get_x() + bar.get_width() / 2, v + 0.35, f"{v:.2f}%", ha="center", va="bottom", fontsize=9.5, fontweight="bold")
-    ax2.set_xticks(np.arange(3)); ax2.set_xticklabels(m_lbls, fontsize=8.6)
-    ax2.set_ylabel(r"Unsupervised Mode-1 Frequency Error $|\Delta f_1|$ (%)", fontsize=9.8)
-    ax2.set_ylim(0, 16.5)
-    ax2.set_title("(b) Eliminating Hole-Rim Eigenvalue Bias via DEM", fontsize=10.2)
+        ax2.text(bar.get_x() + bar.get_width() / 2, v + 0.5, f"{v:.2f}%", ha="center", va="bottom", fontsize=8.8, fontweight="bold")
+    ax2.set_xticks(np.arange(5)); ax2.set_xticklabels(m_lbls, fontsize=7.9)
+    ax2.set_ylabel(r"Same-Plate Mode-1 Frequency Error $|\Delta f_1|$ (%)", fontsize=9.6)
+    ax2.set_ylim(0, max(f_errs) * 1.15)
+    ax2.set_title("(b) Same-Plate (100x100 mm Model C) Zero-Data Error Progression", fontsize=9.8)
     ax2.grid(True, axis="y", ls=":", alpha=0.5)
 
-    fig.suptitle("Phase 2.1: Natural Free-Rim Stress Recovery & Eigenvalue Breakthrough via Variational DEM-PINN", fontsize=10.8, y=0.99)
+    fig.suptitle("Phase 2.1: $D_4$-Symmetric Hole-Rim Stress & Same-Plate Eigenvalue Verification (Zero-Data DEM-PINN)", fontsize=10.6, y=0.99)
     plt.tight_layout()
     fig28_path = os.path.join(FIG_DIR, "fig28_dem_holerim_stress_and_eigenvalue_breakthrough.png")
     plt.savefig(fig28_path, dpi=300)
