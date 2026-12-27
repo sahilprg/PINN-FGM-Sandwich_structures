@@ -15,3 +15,7 @@ ansys_temp/
 *.stat
 *.lock
 *.zip
+# Local binary checkpoints & ANSYS databases
+*.pt
+*.db
+ansys_temp/
