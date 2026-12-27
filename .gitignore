@@ -19,3 +19,23 @@ ansys_temp/
 *.pt
 *.db
 ansys_temp/
+
+# LaTeX build artifacts
+main.aux
+main.log
+main.out
+main.toc
+main.fls
+main.fdb_latexmk
+main.synctex.gz
+
+
+# LaTeX build artifacts
+main.aux
+main.log
+main.out
+main.toc
+main.fls
+main.fdb_latexmk
+main.synctex.gz
+
