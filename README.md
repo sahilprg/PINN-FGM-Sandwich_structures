@@ -36,3 +36,25 @@ Automated ANSYS Mechanical APDL (`SHELL281` & 3D `SOLID186`) benchmarking paired
 - `37`--`46`: Full Phase 1-5 pipeline (3D audit, parametric ODE-PINNs, ablation/conformal UQ, zero-data DEM, thermomechanics, von Karman nonlinearity, inverse design, and Digital Twin app).
 - `paper_figures/`: 54 high-DPI (300 DPI) publication figures (`fig01`--`fig36`).
 - `results/`: Verified CSV datasets and benchmark tables.
+
+---
+
+## ASME V&V 10 Audit (Phases U1-U5) & ANSYS-Free Reproducibility
+
+Following a critical V&V audit of physical realism, soft-core shell validity, statistical rigor, and portability, five upgrade phases (`47`--`50`, `config.py`, `tests/`, `make_bundles.py`) were executed and verified against live ANSYS Mechanical APDL (v24.1):
+
+| Phase | Script / File | Key Verified Outcome |
+| :--- | :--- | :--- |
+| **U1 (Foundation)** | `config.py`, `requirements.txt`, `tests/test_section_integrals.py` | Portable `BASE_DIR`, pinned packages, `5/5` physics unit tests passing, explicit `SSSS-M` vs. `SSSS-I` definitions. |
+| **U2 (3D Validity & GCI)** | `47_vv_shell_validity_and_gci.py` (`fig37`) | Mapped `< 2%` `SHELL281` vs. `SOLID186` boundary (Model C valid down to $a/h=10$; soft Model A fails below $a/h=20$ at $E_c=250$ MPa). Hole-rim interlaminar $|\tau_{rz}|$ relief: `-26%` B1, `-90%` C. Stage-1 `n=10` gap vs. 3D solid: `-0.63%` / `-0.65%` (3D sits `-6.2%` / `-12.9%` below Singh et al. Table 3). 4-corner Richardson GCI: `0.000%` on $f_1, w$ and `<= 2.85%` on rim stresses. |
+| **U3 (Clean CV & OOD)** | `48_vv_clean_stress_cv_and_ood.py` (`fig38`) | $2h$ corner exclusion cut `CFCF`/`CFFF` stress error from `-36%`/`-19%` to `-0.83%`/`-0.05%`. Unified 4-model 5x5 CV (25 folds, mean +/- SD): Model C Clean `3.13 +/- 0.50%` ($f_1: 0.80\%, w: 1.72\%$), paired $p=0.377$ for soft losses. 10-member bootstrap conformal UQ: `97.2%` ID coverage on $f_1, w$, plus 15 live ANSYS OOD plates (`4.61%` $f_1$, `66.7%` cov, `3.0x` $\sigma$). |
+| **U4 (Physical Realism)** | `49_vv_strength_buckling_nonlinear_thermal.py` (`fig39`) | Strength-vs-buckling crossover (uniaxial `a/h=80`, biaxial `a/h=60`), admissible `a/h=80` von Karman +/-Z asymmetry (`-37.0%` `SSSS-I` vs. `-0.1%` `SSSS-M`), convective $k(T)$ thermal feasibility (`50 K` elastic, `>=100 K` Al yield), and `30 deg` ellipse tip mesh sensitivity (`+11.8%` at `0.4 mm`). |
+| **U5 (Physical Inverse)** | `50_vv_physical_inverse_design.py` (`fig40`), `make_bundles.py` | 5-fold $\Delta T_{\mathrm{cr}}$ OOF MAPE `5.66%` (`+1.54%` mean bias). Screened 6,000 strict-interior panels under combined `1000 N` + `50 K` convective (`h=1000 W/m^2K`): `5/5` live ANSYS picks pass inside 95% CI (`f1` within `+/-0.53%`) and within constituent limits (`Al = 230-269/275 MPa`, `T_Al = 346-347 K`). |
+
+### ANSYS-Free Quickstart
+```bash
+pip install -r requirements.txt
+python tests/test_section_integrals.py   # 5/5 analytical & section-integral unit tests
+python make_bundles.py                   # Verifies portable bundles (<600 KB) & Digital Twin self-test
+python 46_digital_twin_app.py            # Launches local web Digital Twin (uses 39/38/43 bundles; 50 uses 48's clean 10-boot bundle)
+```

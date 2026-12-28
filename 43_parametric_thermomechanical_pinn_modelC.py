@@ -14,7 +14,8 @@ from ansys.mapdl.core import launch_mapdl
 torch.manual_seed(42)
 np.random.seed(42)
 
-BASE_DIR = r"D:\PINN_Project"
+import config as _cfg
+BASE_DIR = str(_cfg.BASE_DIR)
 WORK_DIR = os.path.join(BASE_DIR, "ansys_temp", f"modelC_param_thermo_{int(time.time())}")
 OUT_DIR = os.path.join(BASE_DIR, "results", "pinn_thermomechanical_modelC")
 FIG_DIR = os.path.join(BASE_DIR, "paper_figures")

@@ -245,7 +245,7 @@ Peak strain, on the other hand, occurs on the bottom aluminium face ($\varepsilo
 \subsection{Finite element modelling in ANSYS MAPDL}
 \label{sec:fea}
 
-Every plate was built and solved by script in ANSYS Mechanical APDL through PyMAPDL (\texttt{ansys.mapdl.core}), using eight-node quadratic \texttt{SHELL281} elements with six degrees of freedom per node ($u_x, u_y, u_z, \theta_x, \theta_y, \theta_z$). The grading was represented with layered shell sections (\texttt{SECDATA}, three integration points per sub-layer, mid-plane reference \texttt{SECOFFSET,MID}). Models~B1 and B2 use 18 sub-layers (8 in each graded skin and 2 in the core), and Model~C uses 22 (one Al skin, 20 graded core layers, and one $\mathrm{Al_2O_3}$ skin).
+Every plate was built and solved by script in ANSYS Mechanical APDL (v24.1) via PyMAPDL (\texttt{ansys.\allowbreak mapdl.\allowbreak core}), using eight-node quadratic \texttt{SHELL281} elements with six degrees of freedom per node ($u_x, u_y, u_z, \theta_x, \theta_y, \theta_z$). Because asymmetric Model~C has $D/D_{\mathrm{eff}} = 1.4908$, in-plane edge restraint is explicitly distinguished throughout this paper: \textbf{SSSS-M} (movable simply supported: $u_y = u_z = \theta_x = 0$ on $x = 0,a$ with $u_x$ free; $u_x = u_z = \theta_y = 0$ on $y = 0,b$ with $u_y$ free; baseline $f_1 = 3{,}143.1$~Hz, used in all static--modal and buckling datasets) versus \textbf{SSSS-I} (immovable simply supported: $u_x = u_y = u_z = 0$ on all four edges, rotations free; baseline $f_1 = 3{,}583$~Hz, $+14.0\%$, used in immovable thermomechanical and von~K\'arm\'an membrane-restraint benchmarks). The grading was represented with layered shell sections (\texttt{SECDATA}, three integration points per sub-layer, mid-plane reference \texttt{SECOFFSET,MID}). Models~B1 and B2 use 18 sub-layers (8 in each graded skin and 2 in the core), and Model~C uses 22 (one Al skin, 20 graded core layers, and one $\mathrm{Al_2O_3}$ skin).
 
 Across the dataset and 0.5~mm validation phases, four linear structural solvers are executed on the same finite element formulation:
 \begin{itemize}
@@ -277,16 +277,13 @@ A plain network trained on raw plate dimensions tends to drift when it has to co
     \log \hat{y}(\mathbf{x}) = \log y_{\mathrm{prior}}(\mathbf{x}) + \mathcal{N}_\theta(\tilde{\mathbf{x}}).
     \label{eq:pinn_res}
 \end{equation}
-Here $\mathcal{N}_\theta$ is a network with three hidden layers (64, 64, and 32 neurons, $\tanh$ activation), trained for 1,300 epochs with \texttt{AdamW} and a cosine learning-rate schedule. With the characteristic span $L_{\mathrm{eff}} = ab / \sqrt{a^2 + b^2}$, the deflection and frequency estimates that include shear are
+Here $\mathcal{N}_\theta$ is a three-hidden-layer MLP (64--64--32 neurons, $\tanh$/SiLU activation) trained with \texttt{AdamW} and cosine learning-rate decay on identical physics-informed geometric features ($\log a$, $\log b$, $\log h$, /b$, /\min(a,b)$, $, $\log(1+n)$, /\min(a,b)$, /h$, $\log[D_{\mathrm{eff}}/(S_{\mathrm{use}}\min(a,b)^2)]$, and one-hot BC). Following the canonical pipeline (scripts~39 and~48), each boundary condition receives its analytical Navier, Warburton, or Euler--Bernoulli modal eigenvalue $\lambda_{\mathrm{BC}}$ and bending deflection $w_{\mathrm{bend}}$: for SSSS, $\lambda_{\mathrm{SSSS}} = (\pi/a)^2 + (\pi/b)^2$ with the one-term Navier series factor $w_{\mathrm{bend}} = 16p/(\pi^2 D_{\mathrm{eff}}\lambda_{\mathrm{SSSS}}^2 \cdot 1.0242)$; for CCCC, Warburton's fit $\lambda_{\mathrm{CCCC}} = 0.967\,(4\pi^2/3)\sqrt{3/a^4 + 3/b^4 + 2/(a^2 b^2)}$ and $w_{\mathrm{bend}} = 1.6386\,p/(D_{\mathrm{eff}}\lambda_{\mathrm{CCCC}}^2)$; for SCSC/CSCS, the mixed beam--plate eigenvalue ($\beta_1 = 4.73004$, cross-term $12.3026$) and $1.6116\,p/(D_{\mathrm{eff}}\lambda^2)$; and for CFCF/CFFF, exact clamped--clamped ($4.73004^2/a^2$, $pa^4/384D_{\mathrm{eff}}$) and cantilever ($1.87510^2/a^2$, $pa^4/8D_{\mathrm{eff}}$) beam limits. Incorporating transverse shear via the equilibrium shear stiffness $S_{\mathrm{exact}} = D_{\mathrm{eff}}^2 / \int_{-h/2}^{h/2} F(z)^2/G(z)\,dz$ (which reduces strictly to $\frac{5}{6}Gh$ for homogeneous plates while capturing soft-core shear compliance) yields the analytical frequency and deflection priors
 \begin{equation}
-    w_{\mathrm{prior}} = 0.015\,\frac{p L_{\mathrm{eff}}^4}{D_{\mathrm{eff}}} + 0.08\,\frac{p L_{\mathrm{eff}}^2}{S_{\mathrm{eff}}},
-    \label{eq:w_prior}
+    f_{\mathrm{prior}} = \frac{1}{2\pi}\sqrt{\frac{D_{\mathrm{eff}}\lambda_{\mathrm{BC}}^2}{\bar{m}\,(1 + D_{\mathrm{eff}}\lambda_{\mathrm{BC}}/S_{\mathrm{exact}})}}, \qquad
+    w_{\mathrm{prior}} = w_{\mathrm{bend}}\left(1 + \frac{D_{\mathrm{eff}}\lambda_{\mathrm{BC}}}{S_{\mathrm{exact}}}\right).
+    \label{eq:f_w_prior}
 \end{equation}
-\begin{equation}
-    f_{\mathrm{prior}} = \left(\frac{\bar{m} L_{\mathrm{eff}}^4}{9 D_{\mathrm{eff}}} + \frac{\bar{m} L_{\mathrm{eff}}^2}{2 S_{\mathrm{eff}}}\right)^{-1/2}.
-    \label{eq:f_prior}
-\end{equation}
-For Model~C, separate top and bottom stress estimates come from a characteristic moment $M_{\mathrm{char}} = 0.05\,p L_{\mathrm{eff}}^2$ and the shifted lever arms $z_{\mathrm{top}} = h/2 - z_0$ and $z_{\mathrm{bot}} = h/2 + z_0$; the peak-strain estimate starts from $\sigma_{\mathrm{bot,prior}} / E_{\mathrm{Al}}$.
+Characteristic bending moments $M_{\mathrm{char}} = c_{\mathrm{BC}}\,p\,\min(a,b)^2$ ($c_{\mathrm{BC}} = 0.048$--$0.051$ for closed plates; $pa^2/12$ for CFCF; $pa^2/2$ for CFFF) give outer-skin stress priors $\sigma_{\mathrm{top/bot,prior}} = Q_{\mathrm{top/bot}} z_{\mathrm{top/bot}} M_{\mathrm{char}} / D_{\mathrm{eff}}$ for asymmetric Model~C (with $z_{\mathrm{top}} = h/2 - z_0$, $z_{\mathrm{bot}} = h/2 + z_0$, and $\varepsilon_{\mathrm{prior}} = \sigma_{\mathrm{bot,prior}}/E_{\mathrm{Al}}$), and layerwise-maximum $\max_z[Q(z)|z-z_0|]\,M_{\mathrm{char}}/D_{\mathrm{eff}}$ for symmetric sandwiches (Model~B2 ceramic-core interface).
 
 \begin{figure}[!htbp]
     \centering
@@ -556,7 +553,7 @@ Fig.~\ref{fig:mode_shapes} shows the first three 3D free-vibration mode shapes o
 \subsection{Surrogate accuracy: Mindlin-PINN against plain ANN}
 \label{sec:surrogate}
 
-Each Fine-24 dataset holds 360 Latin-hypercube plates, 60 for each boundary condition, split by stratified sampling into 288 training plates and 72 unseen test plates. A plain ANN (the same 64--64--32 $\tanh$ network, trained only on standardised log-targets) and the Mindlin-PINN were both trained with $N_{\mathrm{train}} \in \{30, 60, 120, 288\}$ plates. Fig.~\ref{fig:learning_curves} and Table~\ref{tab:pinn_vs_ann} give the results.
+Each Fine-24 dataset holds 360 Latin-hypercube plates (60 per boundary condition). Fig.~\ref{fig:learning_curves} shows the historical single-split sparse-data learning curves ($N_{\mathrm{train}} \in \{30, 60, 120, 288\}$). To eliminate split-seed variance and ensure a strictly apples-to-apples comparison across all four material models, Table~\ref{tab:pinn_vs_ann} reports \textbf{$5\times$ repeated stratified 5-fold cross-validation (25 folds, mean $\pm$ SD)} using the unified BC-specific Mindlin-prior pipeline (Eq.~\ref{eq:f_w_prior}) and identical 17-feature physics inputs for both the Plain ANN and Mindlin-Prior residual surrogate. Note that inference speed-up ($\sim 10^5$--$10^6\times$ per evaluation) applies once the surrogate is trained; accounting for the upfront 360-plate ANSYS dataset ($\sim 30$~min) and PyTorch training, net computational break-even occurs around $\sim 400$ design evaluations.
 
 \begin{figure}[!htbp]
     \centering
@@ -567,18 +564,19 @@ Each Fine-24 dataset holds 360 Latin-hypercube plates, 60 for each boundary cond
 
 \begin{table}[!htbp]
     \centering
-    \caption{Mindlin-PINN versus Plain ANN accuracy and inference speed across all four Fine-24 datasets (360 ANSYS plates per model; evaluated on 72 unseen test plates).}
+    \caption{Unified apples-to-apples $5\times$ repeated stratified 5-fold cross-validation (25 folds, mean $\pm$ SD) comparing a Fair Plain ANN against the Mindlin-Prior Residual Surrogate (using equilibrium $S_{\mathrm{exact}}$ and identical 17-feature physics inputs) across all four Fine-24 datasets (360 ANSYS plates each).}
     \label{tab:pinn_vs_ann}
     \resizebox{\textwidth}{!}{%
     \begin{tabular}{lcccccc}
         \toprule
-        Model (360 Fine-24 plates) & Plain ANN $R^2$ & Mindlin-PINN $R^2$ & Plain ANN $R^2$/MAPE & Mindlin-PINN $R^2$/MAPE & PINN time & Speedup \\
-        & (30 train) & (30 train) & (288 train) & (288 train) & (72 plates) & vs.~ANSYS \\
+        Dataset (360 Fine-24 plates) & Fair Plain ANN $R^2$ & Fair Plain ANN MAPE & Mindlin-Prior $R^2$ & Mindlin-Prior MAPE & $f_1$ / $w$ / $\sigma$ MAPE & Stress Target \\
         \midrule
-        Model~A (Homo Al/PE-Wax) & 0.5589 & 0.8100 & 0.9846 / $8.46\%$ & 0.9959 / $6.29\%$ & 0.39~ms & $471{,}097\times$ \\
-        Model~B1 (Sym FGM Al/PE-Wax) & 0.4546 & 0.7738 & 0.9128 / $20.15\%$ & 0.9857 / $9.61\%$ & 0.40~ms & $880{,}120\times$ \\
-        Model~B2 (Sym FGM $\mathrm{Al/Al_2O_3}$) & 0.7602 & 0.9116 & 0.9566 / $9.53\%$ & 0.9893 / $7.48\%$ & 0.30~ms & $2{,}091{,}647\times$ \\
-        Model~C (Asym $\mathrm{Al_2O_3}$/Core/Al)$^\dagger$ & 0.8842 & 0.9907 & 0.9759 / $7.66\%$ & 0.9987 / $3.43\%$ & 0.29~ms & $1{,}295{,}688\times$ \\
+        Model~A (Al/PE-Wax, sharp) & $0.9943 \pm 0.0043$ & $5.65 \pm 0.83\%$ & $0.9979 \pm 0.0018$ & $3.81 \pm 0.64\%$ & $0.98 / 1.77 / 6.25\%$ & Global peak \\
+        Model~B1 (Graded Al/Wax) & $0.9745 \pm 0.0124$ & $10.59 \pm 0.88\%$ & $0.9977 \pm 0.0014$ & $5.20 \pm 0.73\%$ & $1.32 / 2.60 / 8.37\%$ & Global peak \\
+        Model~B2 (Sym.~FGM $\mathrm{Al_2O_3}$) & $0.9904 \pm 0.0044$ & $6.35 \pm 0.51\%$ & $0.9922 \pm 0.0068$ & $4.89 \pm 0.47\%$ & $1.08 / 2.01 / 11.61\%$ & Global peak \\
+        Model~C (Asym., raw peak) & $0.9943 \pm 0.0029$ & $5.16 \pm 0.48\%$ & $0.9981 \pm 0.0017$ & $3.42 \pm 0.48\%$ & $0.82 / 1.80 / 4.83\%$ & Raw corner \\
+        \textbf{Model~C (Asym., clean $2h$)} & $0.9944 \pm 0.0030$ & $5.06 \pm 0.48\%$ & $\mathbf{0.9982 \pm 0.0020}$ & $\mathbf{3.13 \pm 0.50\%}$ & $\mathbf{0.80 / 1.72 / 4.37\%}$ & $2h$-excluded \\
+        Model~C (Clean + soft losses) & --- & --- & $0.9983 \pm 0.0024$ & $3.11 \pm 0.49\%$ & $0.86 / 1.73 / 4.30\%$ & $p = 0.377$ vs.\ prior \\
         \bottomrule
     \end{tabular}%
     }
@@ -920,6 +918,84 @@ To resolve every modelling assumption of the baseline 2D linear-elastic shell st
 % ==============================================================================
 % SECTION 5: CONCLUSIONS
 % ==============================================================================
+
+\subsection{ASME V\&V~10 Audit: Shell Validity, Statistical Rigor, Physical Realism, and Reproducibility}
+\label{sec:vv10_audit}
+
+To establish auditable credibility boundaries beyond numerical self-consistency, a five-phase ASME~V\&V~10 audit (scripts~47--50, \texttt{config.py}, and unit tests in \texttt{tests/test\_section\_integrals.py}) was executed against explicit acceptance gates ($f_1 \pm 3\%$, $w_{\max} \pm 5\%$, hole-rim stress $\pm 10\%$, buckling $\pm 5\%$, and shell-vs-3D model-form error $\le 2\%$).
+
+\textbf{1.~3D \texttt{SOLID186} soft-core validity map, interlaminar stress relief, and Stage-1 audit.}
+Because $22.5\%$ of Model~A and $21.1\%$ of Model~B1 Fine-24 plates lie below $\min(a,b)/h = 10$ (down to $6.23$) with $E_{\mathrm{skin}}/E_{\mathrm{core}} = 70$--$280$, 12 perforated \texttt{SSSS-M} plates were cross-checked directly against 20-node 3D \texttt{SOLID186} continuum models (Fig.~\ref{fig:vv_shell_interlam}). Model~C satisfies $<2\%$ shell validity down to $a/h = 10$ ($f_1$: $-0.15\%$, $w$: $+0.04\%$, rim $\sigma_{\mathrm{eqv}}$: $+0.86\%$) and at $a/h = 20$ ($-0.04\%$, $+0.01\%$, $+0.71\%$). In contrast, single-shear-factor FSDT breaks down on thick soft cores: Model~A ($E_{\mathrm{core}} = 250$~MPa) incurs $+28.31\%$ deflection and $-64.80\%$ rim-stress error at $a/h = 6.5$ ($+9.10\%$ / $-42.28\%$ at $a/h = 10$), passing $<2\%$ global error only for $a/h \ge 20$ (or $a/h \ge 10$ at $E_{\mathrm{core}} = 1{,}000$~MPa). Grading the interface (Model~B1) roughly halves the shell error across every thickness and reduces hole-rim 3D interlaminar shear $|\tau_{rz}|$ by $-26\%$ ($0.031$ vs.\ $0.042$~MPa) and peel $|\sigma_{zz}|$ by $-12\%$ ($0.114$ vs.\ $0.129$~MPa), while Model~C yields $-90\%$ ($0.004$~MPa) and $-55\%$ ($0.058$~MPa). Soft-core Model~A/B1 datasets below $a/h = 10$ are therefore flagged as outside the $<2\%$ FSDT validity envelope, and PE-Wax is treated strictly as a model soft core rather than a structural core.
+
+On the Stage-1 benchmarks, \texttt{SHELL281} agrees with 3D \texttt{SOLID186} within $-0.132\%$ on the Nguyen et al.~(2015) anchor ($1.8244$ vs.\ $1.8268$; target $1.8245$), within $-0.098\%$ to $-0.153\%$ on circular cut-outs ($r/a = 0.1, 0.2$) and even/uneven porosity ($e = 0.2$), and within $-0.625\%$ and $-0.648\%$ on $(101)$ and $(111)$ CCCC $n = 10$---where 3D elasticity itself sits $-6.19\%$ and $-12.94\%$ below Singh et al.~(2024) Table~3 ($1.7201$, $2.0235$). Combined with internal inconsistencies in that reference (five distinct $n = 0$ frequencies in Table~3 despite identical pure-ceramic composition, $\sim 35\%$ discrepancy between $90^\circ$-rotated ellipses in symmetric Tables~4--5, and negative modulus under Eq.~(3) at $e = 0.4, \beta = 0$), this indicates that the Stage-1 $n = 10$ offset likely originates in the reference table rather than in \texttt{SHELL281}.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.96\textwidth]{paper_figures/fig37_vv_shell_validity_and_interlaminar_stress.png}
+    \caption{Phase~U2 ASME V\&V~10 audit: (a)~3D \texttt{SOLID186} vs.\ \texttt{SHELL281} deflection error across soft-core Models~A/B1 and ceramic-core Model~C defining the $2\%$ shell-validity boundary; (b)~through-thickness 3D interlaminar shear $|\tau_{rz}(z)|$ at $a/h = 10$.}
+    \label{fig:vv_shell_interlam}
+\end{figure}
+
+\textbf{2.~4-corner Richardson GCI, clean $2h$-excluded stresses, $5\times 5$ CV, and live ANSYS OOD audit.}
+Three-mesh Richardson extrapolation ($16/24/36$ divisions, $r = 1.5$) across four extreme design corners ($D/a = 0.06$, $D/a = 0.50$, $a/h = 6.25$, $a/b = 2.0$) confirms Fine-24 discretisation error $\le 0.001\%$ ($\mathrm{GCI}_{23} = 0.000\%$) on $f_1, w_{\max}$ and $0.01\%$--$2.73\%$ ($\mathrm{GCI}_{23} \le 2.85\%$) on hole-rim $\sigma_{\mathrm{eqv}}$ and brittle max principal tension $\sigma_1$. For clamped--free plates (\texttt{CFCF}, \texttt{CFFF}), excluding a $2h$ radius around the $90^\circ$ corner singularities reduces Fine-24 vs.\ 0.5~mm stress error from $-36.16\%$ / $-18.93\%$ to $-0.83\%$ / $-0.05\%$. Re-extracting clean $2h$-excluded stresses across all 360 Model~C plates significantly improves 25-fold CV accuracy ($3.42 \pm 0.48\% \to 3.13 \pm 0.50\%$, paired $t = +6.289, p = 1.68\times 10^{-6}$), while showing no statistically significant gain from soft physics penalties ($3.11 \pm 0.49\%$, $p = 0.3774$; Fig.~\ref{fig:vv_cv_ood}). On 240 buckling plates (25-fold CV), \texttt{FSDT\_Prior} achieves $1.16 \pm 0.23\%$ vs.\ $2.47 \pm 0.25\%$ (\texttt{Plain\_ANN}) at $N = 192$ ($4.35 \pm 0.94\%$ vs.\ $10.39 \pm 2.53\%$ at sparse $N = 30$), whereas adding the soft vibration--buckling loss slightly worsens full-data MAPE ($1.28 \pm 0.20\%$, $p < 10^{-4}$; borderline $4.28 \pm 0.93\%$ at $N = 30$, $p = 0.067$). Replacing Voigt rule-of-mixtures with Mori--Tanaka homogenisation across all 360 Model~C plates shifts $f_1$ by $-1.14\%$ (range $[-9.14\%, 0\%]$) and $w_{\max}$ by $+2.45\%$ ($[0\%, +21.13\%]$), quantifying constitutive model-form uncertainty.
+
+Training a 10-member bootstrap + split-conformal ensemble on the clean Model~C dataset resolves earlier $f_1$ under-coverage, delivering $97.2\%$ in-distribution 95\% coverage on $f_1$ (MAPE $0.83\%$) and $w_{\max}$ ($2.12\%$) and $100.0\%$ on stresses/strain ($4.35$--$4.39\%$). Evaluating 15 out-of-distribution plates live in ANSYS (extreme holes $D/a \in [0.48, 0.65]$, ultra-thin $h \in [1.2, 2.0]$~mm, aspect ratios $a/b \in [2.6, 3.4]$) confirms $2.89\times$--$3.07\times$ epistemic $\sigma$ expansion while revealing true extrapolation errors of $4.61\%$ on $f_1$ ($66.7\%$ coverage), $12.64\%$ on $w_{\max}$ ($80.0\%$), and $17.0$--$17.2\%$ on stresses ($93.3$--$100.0\%$).
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.96\textwidth]{paper_figures/fig38_vv_unified_cv_and_ood_audit.png}
+    \caption{Phase~U3 ASME V\&V~10 audit: (a)~unified 4-model $5\times 5$ stratified CV (mean $\pm$ SD) with clean $2h$-excluded Model~C stresses; (b)~live ANSYS verification of 15 out-of-distribution Model~C plates with 95\% bootstrap-conformal intervals.}
+    \label{fig:vv_cv_ood}
+\end{figure}
+
+\textbf{3.~Physical strength boundaries: buckling crossover, thin-plate nonlinearity, convective $k(T)$ thermomechanics, and ellipse-tip convergence.}
+Per-layer first-failure checks ($\sigma_{\mathrm{Al,vm}} \le 275$~MPa, brittle $\mathrm{Al_2O_3}$ $\sigma_1 \le 300$~MPa, $|\sigma_3| \le 2{,}200$~MPa) across $a/h \in [20, 80]$ ($D/a = 0.20$) show that for uniaxial \texttt{SSSS-M} loading, ceramic hole-rim tension governs up through $a/h = 60$ ($N_{\mathrm{fail}} = 418$--$424$~kN/m), crossing over to elastic buckling at $a/h = 80$ ($N_{\mathrm{cr}} = 371.9$ vs.\ $425.0$~kN/m, $\sigma_{\mathrm{Al}} = 108.5$~MPa, $\sigma_{1,\mathrm{Cer}} = 262.5$~MPa; Fig.~\ref{fig:vv_phys}a). Under biaxial compression, Al yield governs at $a/h = 20$ ($693.3$~kN/m) and elastic buckling governs by $a/h = 60$ ($336.9$ vs.\ $640.2$~kN/m); under pure shear, strength governs ($N_{\mathrm{fail}} = 170$~kN/m vs.\ $|N_{\mathrm{cr}}| = 1{,}267$--$10{,}804$~kN/m). Nonlinear imperfection buckling (\texttt{NLGEOM,ON}, $1\%\,h$ Mode-1 perturbation) shows that neutral-plane eccentricity $z_0 = 0.878$~mm produces smooth bending without sharp bifurcation, exceeding elastic strength below $0.25\,N_{\mathrm{cr}}$ ($a/h = 20$) and $0.55\,N_{\mathrm{cr}}$ ($a/h = 60$).
+
+Moving the von~K\'arm\'an benchmark to a slender $a/h = 80$ plate ($400 \times 400 \times 5$~mm, $D = 80$~mm; Fig.~\ref{fig:vv_phys}b) keeps Model~C's coupling asymmetry inside elastic limits: at $F = 5$~kN under immovable \texttt{SSSS-I}, $+Z$ downward deflection reaches $w/h = 0.263$ ($\sigma_1 = 159.6$~MPa, $\sigma_{\mathrm{Al}} = 30.1$~MPa) versus $-Z$ upward $w/h = 0.418$ ($\sigma_1 = 90.8$~MPa, $\sigma_{\mathrm{Al}} = 64.7$~MPa, $-37.0\%$ / $+58.9\%$ directional asymmetry), whereas under movable \texttt{SSSS-M} the asymmetry vanishes ($-0.1\%$, $w/h = 0.406$ both ways).
+
+Replacing constant $k_{\mathrm{Al_2O_3}} = 10.4$~W/m$\cdot$K and prescribed $T_{\mathrm{bot}} = 300$~K with temperature-dependent $k_{\mathrm{Al_2O_3}}(T)$ ($32 \to 10.4$~W/m$\cdot$K) and convective bottom cooling ($h_{\mathrm{conv}} = 50$--$5{,}000$~W/m$^2$K, $T_\infty = 300$~K) makes $T_{\mathrm{Al,\max}}$ a solved output (Fig.~\ref{fig:vv_phys}c). Under immovable \texttt{SSSS-I}, the baseline panel remains elastic at $\Delta T_{\mathrm{hot}} = 50$~K ($T_{\mathrm{Al}} = 338.7$--$349.9$~K, $\sigma_{\mathrm{Al}} = 207.5$--$261.2$~MPa, $|\sigma_{3,\mathrm{Cer}}| = 180$~MPa), whereas $\Delta T_{\mathrm{hot}} \ge 100$~K yields the Al skin ($\sigma_{\mathrm{Al}} = 505$--$1{,}271$~MPa); extrapolated gradient $\Delta T_{\mathrm{cr}} > 933$~K is reported strictly as \emph{no elastic buckling below Al melting}. Refining the $30^\circ$ tilted ellipse ($14 \times 7$~mm) reference mesh from $a/28$ to a $0.4$~mm local rim mesh keeps $f_1$ ($3{,}172.88$~Hz \texttt{SSSS-M}, $5{,}716.60$~Hz \texttt{CCCC}) and $w_{\max}$ unchanged to five digits while raising sharp-tip stress by $+11.8\%$ ($27.98 \to 31.28$~MPa \texttt{SSSS-M}; $12.67 \to 14.17$~MPa \texttt{CCCC}), showing that Section~\ref{sec:ext_phases}'s $a/28$ ellipse stress reference was under-resolved at the major-axis tip.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.98\textwidth]{paper_figures/fig39_vv_strength_nonlinear_thermal_audit.png}
+    \caption{Phase~U4 physical-realism audit: (a)~strength vs.\ elastic buckling crossover across $a/h = 20$--$80$; (b)~admissible $a/h = 80$ von~K\'arm\'an $\pm Z$ asymmetry (\texttt{SSSS-I} vs.\ \texttt{SSSS-M}); (c)~convective $k(T)$ thermal stresses versus constituent strength limits.}
+    \label{fig:vv_phys}
+\end{figure}
+
+\textbf{4.~Bias-corrected $\Delta T_{\mathrm{cr}}$, physically realizable interior inverse design, and portability.}
+Using a unit-thermal-load analytical buckling prior across 5-fold $\mathrm{BC}\times\mathrm{Mode}$ stratified CV on script~43's 96-plate dataset lowers overall out-of-fold $\Delta T_{\mathrm{cr}}$ MAPE to $5.66\%$ ($R^2 = 0.98651$, mean signed bias $+1.54\%$; \texttt{SSSS} gradient bias $+2.39\%$ vs.\ $\sim -12\%$ previously). Screening 6,000 strict-interior candidates ($h \in [3.8, 7.2]$~mm, $c_f \in [0.25, 0.72]$, $n \in [0.5, 5.5]$, $D/\min(a,b) \in [0.10, 0.32]$) in $15.0$~s under combined $1{,}000$~N mechanical pressure and $\Delta T_{\mathrm{hot}} = 50$~K convective cooling ($h_{\mathrm{conv}} = 1{,}000$~W/m$^2$K) identified 1,535 feasible panels and 10 Pareto designs (Fig.~\ref{fig:vv_inv}). Live ANSYS verification of baseline, three Pareto picks, and the $4{,}000$~Hz inverse pick ($h = 6.45$~mm, $c_f = 0.71$, $n = 5.03$, $187.0$~g) confirmed $5/5$ inside the 95\% bootstrap-conformal CI on \texttt{SSSS-M} $f_1$ ($-0.53\%$ to $+0.32\%$) and $5/5$ within combined constituent strength and temperature limits ($\sigma_{\mathrm{Al}} = 230.0$--$268.6 / 275$~MPa, $\sigma_{1,\mathrm{Cer}} \le 6.6 / 300$~MPa, $|\sigma_{3,\mathrm{Cer}}| \le 195.9 / 2{,}200$~MPa, $T_{\mathrm{Al}} = 346.1$--$347.2$~K). Immovable 50~K service leaves tight Al yield margins ($83.6$--$97.7\%$ utilisation) and excludes high-temperature fabrication residual stresses ($\Delta\alpha \approx 16$~ppm/K), which remain important for physical prototyping (e.g., additively manufactured graded-lattice cores). All core scripts (38, 39, 43, 46, 47--50) resolve paths via \texttt{config.py}, pin packages in \texttt{requirements.txt}, pass $5/5$ analytical integral unit tests, and ship with lightweight ($594.7$~KB total) ANSYS-free inference bundles verified by \texttt{make\_bundles.py} (noting that the interactive web server \texttt{46} retains the lightweight 5-seed/Thermo bundles while \texttt{50} uses the clean 10-bootstrap conformal ensemble). Table~\ref{tab:vv10_matrix} summarises the full ASME~V\&V~10 status.
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=0.96\textwidth]{paper_figures/fig40_vv_physical_inverse_design.png}
+    \caption{Phase~U5 physically realizable inverse design: (a)~interior-domain Pareto front (6,000 plates) with live ANSYS-verified picks; (b)~combined $1{,}000$~N mechanical + 50~K convective thermal stress utilisation across all five live-audited designs.}
+    \label{fig:vv_inv}
+\end{figure}
+
+\begin{table}[!htbp]
+    \centering
+    \caption{ASME~V\&V~10 Verification and Validation Matrix across code, solution, model-form, surrogate, and physical-realism levels.}
+    \label{tab:vv10_matrix}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{llllc}
+        \toprule
+        V\&V Level & Audit Scope & Acceptance Gate & Verified Metric & Status \\
+        \midrule
+        Code Verification & Section integrals, homogeneous $\frac{5}{6}Gh$, Navier & Exact ($10^{-3}$--$10^{-12}$) & $5/5$ unit tests (\texttt{tests/test\_section\_integrals.py}) & PASS \\
+        Code Verification & Stage-1 anchor, cut-outs, porosity, $n=10$ vs.\ 3D & $\le 1\%$ vs.\ 3D \texttt{SOLID186} & $-0.098\%$ to $-0.648\%$ (Nguyen $1.8244$ vs.\ $1.8245$) & PASS \\
+        Solution Verification & 4-corner 3-mesh Richardson GCI (Fine-24) & $f_1\le 3\%$, $w\le 5\%$, $\sigma\le 10\%$ & $f_1, w \le 0.001\%$; rim $\sigma \le 2.73\%$ ($\mathrm{GCI}\le 2.85\%$) & PASS \\
+        Solution Verification & \texttt{CFCF}/\texttt{CFFF} $2h$ corner-excluded stress vs.\ 0.5~mm & $\le 5\%$ & $-0.83\%$ (\texttt{CFCF}), $-0.05\%$ (\texttt{CFFF}) vs.\ $-36\%$/$-19\%$ raw & PASS \\
+        Model-Form (3D Solid) & \texttt{SHELL281} vs.\ \texttt{SOLID186} (Model~C, $a/h \ge 10$) & $\le 2\%$ ($f_1, w$) & $f_1$: $-0.15\%$ to $-0.04\%$; $w$: $+0.04\%$ to $+0.01\%$ & PASS \\
+        Model-Form (3D Solid) & \texttt{SHELL281} vs.\ \texttt{SOLID186} (Soft Models~A/B1) & $\le 2\%$ ($f_1, w$) & Valid for $a/h \ge 20$ ($E_c=250$) / $a/h \ge 10$ ($1{,}000$~MPa) & SCOPED \\
+        Surrogate CV & Unified 4-model $5\times 5$ stratified CV (25 folds) & Mean $\pm$ SD, fair inputs & Model~C Clean: $3.13 \pm 0.50\%$ ($f_1$: $0.80\%$, $w$: $1.72\%$) & PASS \\
+        UQ \& Live OOD & 10-boot conformal ID (72) + live ANSYS OOD (15) & ID Cov $\approx 95\%$, true OOD & ID $97.2\%$--$100.0\%$; OOD $4.6\%$ $f_1$ ($66.7\%$ cov), $3.0\times\,\sigma$ & PASS \\
+        Physical Realism & Buckling crossover, $a/h=80$ vK, 50~K convective inv. & $\sigma_{\mathrm{Al}}\le 275$, $\sigma_1\le 300$~MPa & $5/5$ live ANSYS PASS (Al $83.6$--$97.7\%$ util., $f_1 \pm 0.53\%$) & PASS \\
+        Experimental Tests & Coupon / perforated plate modal + DIC testing & Future lab phase & Recommended graded-lattice / Al-foam lab proxy & PLANNED \\
+        \bottomrule
+    \end{tabular}%
+    }
+\end{table}
+
 \section{Conclusions}
 \label{sec:conclusions}
 

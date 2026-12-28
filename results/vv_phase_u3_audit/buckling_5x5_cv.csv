@@ -1,0 +1,7 @@
+Regime,Method,Ncr_MAPE_mean,Ncr_MAPE_sd
+Full_192,Plain_ANN,2.465,0.245
+Full_192,FSDT_Prior,1.156,0.232
+Full_192,Prior_Plus_VB,1.278,0.199
+Sparse_30,Plain_ANN,10.394,2.53
+Sparse_30,FSDT_Prior,4.352,0.942
+Sparse_30,Prior_Plus_VB,4.283,0.933

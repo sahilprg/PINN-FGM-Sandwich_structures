@@ -10,7 +10,8 @@ from sklearn.model_selection import train_test_split
 from sklearn.metrics import r2_score, mean_absolute_percentage_error
 import matplotlib.pyplot as plt
 
-BASE_DIR = r"D:\PINN_Project"
+import config as _cfg
+BASE_DIR = str(_cfg.BASE_DIR)
 SM_CSV = os.path.join(BASE_DIR, "results", "20_modelC_fine24_dataset.csv")
 BUCK_CSV = os.path.join(BASE_DIR, "results", "modelC_fine24_buckling_dataset.csv")
 OUT_DIR = os.path.join(BASE_DIR, "results", "pinn_ablation_uq_modelC")
@@ -546,7 +547,7 @@ if __name__ == "__main__":
     ax2.set_title("(b) Uniaxial Buckling 3-Stage Physics Ablation", fontsize=10.2)
     ax2.grid(True, axis="y", ls=":", alpha=0.5); ax2.legend(loc="upper right", fontsize=8.5)
 
-    fig.suptitle("Phase 1.3: Physics Ablation ? Dominance of Analytical Mindlin Priors vs. Soft Residual Losses", fontsize=10.6, y=0.99)
+    fig.suptitle("Phase 1.3: Physics Ablation: Dominance of Analytical Mindlin Priors vs. Soft Residual Losses", fontsize=10.6, y=0.99)
     plt.tight_layout()
     fig25_path = os.path.join(FIG_DIR, "fig25_physics_ablation_modelC.png")
     plt.savefig(fig25_path, dpi=300)

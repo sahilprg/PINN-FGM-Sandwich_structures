@@ -1,0 +1,6 @@
+Design,a_mm,b_mm,h_mm,cf,n,D_mm,Mass_g,f1_Pred_Hz,f1_ANSYS_SSSSM_Hz,f1_Err_pct,In_95CI,f1_ANSYS_SSSSI_50K_Hz,w_mech_ANSYS_um,T_Al_max_K,Comb_Al_eqv_MPa,Comb_Cer_s1_MPa,Comb_Cer_comp_MPa,Safety_Factor,Physically_Realizable
+1_Baseline_ModelC,100.0,100.0,5.0,0.6,2.0,20.0,152.3,3148.3,3143.1,0.17,True,2887.5,28.23,347.18,258.3,0.0,193.0,1.06,True
+2_Pareto_Lightest,90.6,93.0,4.77,0.276,1.63,11.0,128.0,3512.5,3531.3,-0.53,True,3343.5,26.14,346.57,250.6,0.0,195.9,1.1,True
+3_Pareto_Knee,90.1,90.6,5.85,0.448,3.94,15.4,145.1,4397.0,4392.2,0.11,True,4293.9,15.02,346.53,260.2,0.0,170.9,1.06,True
+4_Pareto_Stiffest,91.5,92.0,7.12,0.559,2.62,29.0,172.2,5287.5,5273.5,0.27,True,5193.2,8.75,346.09,230.0,0.0,156.1,1.2,True
+5_Inverse_4000Hz,100.0,100.0,6.45,0.709,5.03,20.0,187.0,3990.6,3978.0,0.32,True,3779.7,14.25,347.15,268.6,6.6,172.2,1.02,True

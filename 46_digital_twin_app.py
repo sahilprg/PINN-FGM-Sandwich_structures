@@ -16,7 +16,8 @@ import torch
 
 torch.set_num_threads(4)
 
-BASE_DIR = r"D:\PINN_Project"
+import config as _cfg
+BASE_DIR = str(_cfg.BASE_DIR)
 FIG_DIR = os.path.join(BASE_DIR, "paper_figures")
 UQ_BUNDLE = os.path.join(BASE_DIR, "results", "pinn_ablation_uq_modelC", "modelC_5seed_uq_ensemble_bundle.pt")
 DYN_BUNDLE = os.path.join(BASE_DIR, "results", "pinn_parametric_dynamics_modelC", "parametric_dynamic_twin_bundle.pt")

@@ -1,0 +1,6 @@
+Target,ID_MAPE_pct,ID_95Cov_pct,ID_Mean_Sig_pct,OOD_True_MAPE_pct,OOD_True_95Cov_pct,OOD_Mean_Sig_pct,OOD_to_ID_Sig_Ratio
+f1_Hz,0.83,97.2,1.33,4.61,66.7,4.03,3.04
+w_max_mm,2.12,97.2,3.38,12.64,80.0,9.76,2.89
+Top_Al2O3_clean_MPa,4.35,100.0,10.23,17.21,100.0,31.06,3.04
+Bot_Al_clean_MPa,4.39,100.0,10.44,16.99,100.0,32.08,3.07
+Strain_clean_max,4.39,100.0,10.38,17.04,93.3,31.14,3.0

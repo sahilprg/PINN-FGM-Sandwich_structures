@@ -1,0 +1,5 @@
+Group,N,Raw_MAPE_pct,Raw_Signed_Bias_pct,BiasCor_MAPE_pct,BiasCor_Signed_Bias_pct
+CCCC_gradient,24,6.27,0.26,6.27,0.26
+CCCC_uniform,24,4.05,1.61,4.05,1.61
+SSSS_gradient,24,6.25,2.39,6.25,2.39
+SSSS_uniform,24,6.07,1.89,6.07,1.9
