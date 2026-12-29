@@ -1,0 +1,6 @@
+Target,OOD_AL_MAPE_pct,OOD_AL_P95_pct,OOD_AL_95Cov_pct,OOD_AL_Mean_Rel_CI_Width_pct,Mean_Epistemic_Sigma_pct
+f1_Hz,1.9,4.88,93.3,11.7,2.88
+w_max_mm,5.8,12.06,86.7,24.0,5.38
+Top_Al2O3_clean_MPa,5.94,12.63,100.0,57.6,11.28
+Bot_Al_clean_MPa,5.44,11.43,100.0,64.9,10.92
+Strain_clean_max,5.22,10.68,100.0,52.9,10.98

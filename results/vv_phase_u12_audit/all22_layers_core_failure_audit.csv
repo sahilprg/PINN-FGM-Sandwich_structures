@@ -1,0 +1,6 @@
+Design,dT_hot_K,Bot_Al_L1_eqv_MPa,Bot_Al_L1_util,Max_Core_Layer,Max_Core_vc,Max_Core_eqv_MPa,Max_Core_util,Top_Cer_L22_s1_MPa,Top_Cer_L22_util,Governing_Layer,Min_SF_All22,Core_Governs_Over_Skins
+Baseline_50K,50.0,270.32,1.0116,2,0.0006,270.32,1.0116,22.46,0.1175,1,0.989,False
+Baseline_35K,35.0,192.87,0.7156,2,0.0006,192.87,0.7156,15.79,0.0839,1,1.398,False
+SF15_P1,35.0,156.33,0.5878,2,0.1267,156.33,0.5717,0.0,0.072,1,1.701,False
+SF15_P2,35.0,152.94,0.6294,2,0.0876,152.94,0.5617,0.0,0.0771,1,1.589,False
+SF15_P3,35.0,150.23,0.5638,2,0.1524,150.23,0.5476,0.0,0.0691,1,1.774,False

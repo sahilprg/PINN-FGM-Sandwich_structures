@@ -66,6 +66,51 @@ class TestPriorsBCsAndVVInvariants(unittest.TestCase):
                 t = fh.read()
             self.assertIsNone(re.search(r"D:[\\/]PINN_Project", t), f"Hardcoded path left in {p}")
 
+    def test_unified_300K_thermal_material_consistency(self):
+        p_al = cfg.material_props_T(300.0, 0.0)
+        p_ce = cfg.material_props_T(300.0, 1.0)
+        self.assertAlmostEqual(p_al["E_Pa"], 70e9, places=1)
+        self.assertAlmostEqual(p_ce["E_Pa"], 380e9, places=1)
+        p_hot = cfg.material_props_T(350.0, 0.0)
+        self.assertGreater(p_hot["eps_th"], 50.0 * 23.1e-6)
+        self.assertLess(p_hot["yield_Al_MPa"], 275.0)
+
+    def test_full_abd_matrix_and_mass_centroid_offset(self):
+        layers = cfg.build_modelC_layers(0.005, 0.60, 2.0)
+        sec = cfg.compute_layered_section(layers)
+        self.assertEqual(sec["ABD"].shape, (6, 6))
+        self.assertAlmostEqual(sec["D_star"][0, 0], sec["D_eff"], places=4)
+        self.assertNotAlmostEqual(sec["z_mass"], sec["z0"], places=5)
+        self.assertGreater(sec["I1"], 0.0)
+
+    def test_safe_bundles_sha256_and_weights_only(self):
+        import torch, emulator_core as ec
+        manifest = ec.verify_manifest(ec.SAFE_BUNDLE_DIR)
+        self.assertGreaterEqual(len(manifest["files"]), 6)
+        for fn in manifest["files"]:
+            if fn.endswith(".pt"):
+                d = torch.load(ec.SAFE_BUNDLE_DIR / fn, map_location="cpu", weights_only=True)
+                self.assertIsInstance(d, dict)
+
+    def test_emulator_hard_domain_rejection_and_2mode_frf(self):
+        import emulator_core as ec
+        g_bad = ec.check_validity_gate({"a_mm": 100, "b_mm": 100, "h_mm": 2.0, "d_hole_mm": 65.0, "dT_K": 250.0})
+        self.assertFalse(g_bad["accepted"])
+        self.assertGreaterEqual(len(g_bad["violations"]), 3)
+        f_grid = np.linspace(500.0, 18000.0, 1000)
+        H = ec.compute_two_mode_frf(3143.12, 0.01, f_grid)
+        m6_peak = float(np.max(H[(f_grid > 14000.0) & (f_grid < 17500.0)]))
+        self.assertGreater(m6_peak, 1.2)
+
+    def test_u12_thick_3d_and_all22_core_invariants(self):
+        df3 = pd.read_csv(os.path.join(str(cfg.RESULTS_DIR), "vv_phase_u12_audit", "thick_modelC_B2_3d_validity.csv"))
+        self.assertTrue(df3["Valid_All_Gates"].all())
+        dfc = pd.read_csv(os.path.join(str(cfg.RESULTS_DIR), "vv_phase_u12_audit", "all22_layers_core_failure_audit.csv"))
+        sf_picks = dfc[dfc["Design"].str.startswith("SF15_")]
+        self.assertEqual(len(sf_picks), 3)
+        self.assertTrue((sf_picks["Min_SF_All22"] >= 1.5).all())
+        self.assertFalse(dfc["Core_Governs_Over_Skins"].any())
+
 
 if __name__ == "__main__":
     unittest.main()

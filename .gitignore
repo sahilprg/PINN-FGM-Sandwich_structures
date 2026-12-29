@@ -37,3 +37,5 @@ main.synctex.gz
 !results/vv_phase_u3_audit/modelC_clean_10boot_conformal_bundle.pt
 !results/vv_phase_u8_audit/modelC_clean_al_10boot_conformal_bundle.pt
 !results/vv_phase_u9_audit/modelC_feasible_thermo_pinn_bundle.pt
+!results/safe_bundles/*.pt
+!results/safe_bundles/*.json

@@ -1,0 +1,17 @@
+Corner,Quantity,f16,f24,f36,Rel_Step_24_to_36_pct,Regime,p_obs_unclipped
+C1_SmallHole_Dr0p06,f1_Hz,3201.8976,3201.8753,3201.8679,0.00023,Monotonic_Convergent,2.721
+C1_SmallHole_Dr0p06,w_um,25.3331,25.3333,25.3334,0.00039,Monotonic_Convergent,1.71
+C1_SmallHole_Dr0p06,rim_eqv_MPa,37.6795,37.9025,38.0006,0.25815,Monotonic_Convergent,2.025
+C1_SmallHole_Dr0p06,rim_s1_MPa,37.8198,37.9666,38.0346,0.17878,Monotonic_Convergent,1.898
+C2_LargeHole_Dr0p50,f1_Hz,3651.9065,3651.871,3651.865,0.00016,Monotonic_Convergent,4.385
+C2_LargeHole_Dr0p50,w_um,24.7599,24.7607,24.7607,0.0,Grid_Converged_ZeroDiff,
+C2_LargeHole_Dr0p50,rim_eqv_MPa,26.4148,26.5304,26.5279,0.00942,Oscillatory,
+C2_LargeHole_Dr0p50,rim_s1_MPa,26.5417,26.6036,26.5848,0.07072,Oscillatory,
+C3_ThickPlate_ah6p25,f1_Hz,9401.3888,9401.3577,9401.3499,8e-05,Monotonic_Convergent,3.411
+C3_ThickPlate_ah6p25,w_um,0.9301,0.9301,0.9301,0.0,Grid_Converged_ZeroDiff,
+C3_ThickPlate_ah6p25,rim_eqv_MPa,3.3964,3.4119,3.4213,0.27475,Monotonic_Convergent,1.233
+C3_ThickPlate_ah6p25,rim_s1_MPa,3.4088,3.4188,3.4249,0.17811,Monotonic_Convergent,1.219
+C4_AspectRatio_2p0,f1_Hz,1974.5058,1974.496,1974.4923,0.00019,Monotonic_Convergent,2.402
+C4_AspectRatio_2p0,w_um,34.8606,34.8609,34.861,0.00029,Monotonic_Convergent,2.71
+C4_AspectRatio_2p0,rim_eqv_MPa,37.5213,37.6994,37.8938,0.51301,Diverging_Monotonic,-0.216
+C4_AspectRatio_2p0,rim_s1_MPa,37.7336,37.8317,37.9655,0.35243,Diverging_Monotonic,-0.765

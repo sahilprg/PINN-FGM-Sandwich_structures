@@ -3,187 +3,172 @@ import sys
 import json
 import math
 import time
-import inspect
 import threading
 import webbrowser
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse
-from importlib.machinery import SourceFileLoader
 
 import numpy as np
-import pandas as pd
 import torch
 
 torch.set_num_threads(4)
 
 import config as _cfg
+import emulator_core as ec
+
 BASE_DIR = str(_cfg.BASE_DIR)
-FIG_DIR = os.path.join(BASE_DIR, "paper_figures")
-UQ_BUNDLE = os.path.join(BASE_DIR, "results", "pinn_ablation_uq_modelC", "modelC_5seed_uq_ensemble_bundle.pt")
-DYN_BUNDLE = os.path.join(BASE_DIR, "results", "pinn_parametric_dynamics_modelC", "parametric_dynamic_twin_bundle.pt")
-TH_BUNDLE = os.path.join(BASE_DIR, "results", "pinn_thermomechanical_modelC", "modelC_parametric_thermomechanical_pinn_bundle.pt")
-
-m38 = SourceFileLoader("m38", os.path.join(BASE_DIR, "38_parametric_dynamic_pinn_modelC.py")).load_module()
-m39 = SourceFileLoader("m39", os.path.join(BASE_DIR, "39_ablation_and_uq_ensemble_modelC.py")).load_module()
-m43 = SourceFileLoader("m43", os.path.join(BASE_DIR, "43_parametric_thermomechanical_pinn_modelC.py")).load_module()
-
-E_AL, E_CER = 70e9, 380e9
-RHO_AL, RHO_CER = 2707.0, 3800.0
-
-
-def compute_mass_g(a_mm, b_mm, h_mm, cf, n_g, d_mm):
-    a_m, b_m, h_m, d_m = a_mm * 1e-3, b_mm * 1e-3, h_mm * 1e-3, d_mm * 1e-3
-    area_net = max(a_m * b_m - 0.25 * math.pi * (d_m ** 2), 1e-9)
-    t_skin = 0.5 * (1.0 - cf) * h_m
-    t_core = cf * h_m
-    s_mids = (np.arange(20) + 0.5) / 20.0
-    rho_core = float(np.mean(RHO_AL + (RHO_CER - RHO_AL) * (s_mids ** n_g)))
-    m_bar = RHO_AL * t_skin + rho_core * t_core + RHO_CER * t_skin
-    return area_net * m_bar * 1000.0
+FIG_DIR = str(_cfg.FIG_DIR)
 
 
 class ModelCDigitalTwinEngine:
+    """
+    ANSYS-free Simulation-Based Structural Design Emulator for Asymmetric Model C.
+    Loads SHA-256 verified weights_only=True bundles:
+      1. 10-bootstrap AL clean conformal ensemble (Phase U8, 372 plates)
+      2. Feasible-window convective k(T) Thermo-PINN (Phase U9, dT in [10, 65] K)
+      3. Universal Hard-IC dynamic ODE-PINNs (Step, Half-Sine, Triangular)
+    Enforces hard VERIFIED_DOMAIN_MODELC rejection gates (no silent clipping).
+    """
     def __init__(self):
         t0 = time.time()
-        # 1. Load 5-Seed Calibrated UQ Mechanical Ensemble (Phase 1.3)
-        b_uq = torch.load(UQ_BUNDLE, map_location="cpu", weights_only=False)
-        self.uq_cal = np.asarray(b_uq["cal_scale"], dtype=np.float64)
-        self.bc_list = list(b_uq["bc_list"])
+        ec.verify_manifest(ec.SAFE_BUNDLE_DIR)
+
+        with open(ec.SAFE_BUNDLE_DIR / "mech_al_10boot_meta.json", "r", encoding="utf-8") as fh:
+            mm = json.load(fh)
+        mw = torch.load(ec.SAFE_BUNDLE_DIR / "mech_al_10boot_weights.pt", map_location="cpu", weights_only=True)
+        self.bc_list = list(mm["bc_list"])
+        self.q_conf = np.asarray(mm["q_conf"], dtype=np.float64)
         self.uq_members = []
-        sig39 = inspect.signature(m39.FiveTargetMindlinPINN.__init__)
-        for mem in b_uq["members"]:
-            kwargs = {"use_priors": True} if "use_priors" in sig39.parameters else {}
-            net = m39.FiveTargetMindlinPINN(b_uq["in_dim"], **kwargs)
-            net.load_state_dict(mem["state_dict"])
+        for i in range(int(mm["n_members"])):
+            net = ec.ResMLP(int(mm["in_dim"]), int(mm["out_dim"]))
+            prefix = f"m{i}."
+            net.load_state_dict({k[len(prefix):]: v for k, v in mw.items() if k.startswith(prefix)})
             net.eval()
-            self.uq_members.append((net, np.asarray(mem["mu"], dtype=np.float32), np.asarray(mem["sd"], dtype=np.float32)))
+            mu = np.asarray(mm["members_norm"][i]["mu"], dtype=np.float32)
+            sd = np.asarray(mm["members_norm"][i]["sd"], dtype=np.float32)
+            self.uq_members.append((net, mu, sd))
 
-        # 2. Load Universal Hard-IC Dynamic ODE-PINNs (Phase 1.2)
-        b_dyn = torch.load(DYN_BUNDLE, map_location="cpu", weights_only=False)
-        h_step = int(b_dyn["step_ode_state"]["net.0.weight"].shape[0])
-        self.step_ode = m38.StepODEPINN(hidden=h_step)
-        self.step_ode.load_state_dict(b_dyn["step_ode_state"])
-        self.step_ode.eval()
-
-        h_hs = int(b_dyn["half_sine_ode_state"]["net.0.weight"].shape[0])
-        self.hs_ode = m38.ParametricPulseODEPINN(hidden=h_hs)
-        self.hs_ode.load_state_dict(b_dyn["half_sine_ode_state"])
-        self.hs_ode.eval()
-
-        h_tri = int(b_dyn["triangular_ode_state"]["net.0.weight"].shape[0])
-        self.tri_ode = m38.ParametricPulseODEPINN(hidden=h_tri)
-        self.tri_ode.load_state_dict(b_dyn["triangular_ode_state"])
-        self.tri_ode.eval()
-
-        # 3. Load Parametric Thermomechanical Mindlin-PINN (Phase 3.2)
-        b_th = torch.load(TH_BUNDLE, map_location="cpu", weights_only=False)
-        self.th_model = m43.ParametricThermoPINN(b_th["in_dim"], use_priors=True)
-        self.th_model.load_state_dict(b_th["state_dict"])
+        with open(ec.SAFE_BUNDLE_DIR / "feasible_thermo_meta.json", "r", encoding="utf-8") as fh:
+            tm = json.load(fh)
+        tw = torch.load(ec.SAFE_BUNDLE_DIR / "feasible_thermo_weights.pt", map_location="cpu", weights_only=True)
+        self.th_model = ec.make_feasible_thermo_net(int(tm["in_dim"]), int(tm["out_dim"]))
+        self.th_model.load_state_dict(tw)
         self.th_model.eval()
-        self.th_mu = np.asarray(b_th["mu"], dtype=np.float32)
-        self.th_sd = np.asarray(b_th["sd"], dtype=np.float32)
-        uq_csv = os.path.join(BASE_DIR, "results", "pinn_ablation_uq_modelC", "uq_ensemble_calibration_modelC.csv")
-        if os.path.exists(uq_csv):
-            df_uqc = pd.read_csv(uq_csv)
-            id_m = float(df_uqc["ID_Mean_Sigma_pct"].mean())
-            ood_m = float(df_uqc["OOD_Mean_Sigma_pct"].mean())
-            self.ood_green_thr = id_m + 0.55 * (ood_m - id_m)
-            self.ood_warn_thr = id_m + 0.85 * (ood_m - id_m)
-        else:
-            self.ood_green_thr, self.ood_warn_thr = 14.0, 20.0
+        self.th_mu = np.asarray(tm["mu"], dtype=np.float32)
+        self.th_sd = np.asarray(tm["sd"], dtype=np.float32)
+
+        with open(ec.SAFE_BUNDLE_DIR / "dynamic_ode_meta.json", "r", encoding="utf-8") as fh:
+            dm = json.load(fh)
+        dw = torch.load(ec.SAFE_BUNDLE_DIR / "dynamic_ode_weights.pt", map_location="cpu", weights_only=True)
+
+        def _load_ode(cls, hid, grp):
+            mdl = cls(hidden=int(hid))
+            pref = f"{grp}."
+            mdl.load_state_dict({k[len(pref):]: v for k, v in dw.items() if k.startswith(pref)})
+            mdl.eval()
+            return mdl
+
+        self.step_ode = _load_ode(ec.StepODEPINN, dm["step_hidden"], "step_ode_state")
+        self.hs_ode = _load_ode(ec.ParametricPulseODEPINN, dm["half_sine_hidden"], "half_sine_ode_state")
+        self.tri_ode = _load_ode(ec.ParametricPulseODEPINN, dm["triangular_hidden"], "triangular_ode_state")
+
+        self.ood_green_thr = 3.5
+        self.ood_warn_thr = 7.5
         self.load_time_s = time.time() - t0
 
-    def _eval_mech_uq(self, df):
-        X_sm, P_sm, _, _ = m39.build_sm_arrays(df)
-        lp_sm = torch.tensor(np.log(P_sm), dtype=torch.float32)
+    def _eval_mech_uq(self, rows):
+        X_m, P_m = ec.build_mech_features_and_priors_modelC(rows)
+        lP = np.log(np.clip(P_m, 1e-12, None))
         preds = []
         with torch.no_grad():
             for net, mu, sd in self.uq_members:
-                xs = torch.tensor((X_sm - mu) / sd, dtype=torch.float32)
-                out = net(xs, lp_sm)
-                preds.append((out[0] if isinstance(out, tuple) else out).numpy())
-        preds = np.stack(preds, axis=0)  # (5, N, 5)
-        mu_l = preds.mean(axis=0)
-        sd_l = preds.std(axis=0, ddof=1) * self.uq_cal.reshape(1, -1)
-        return np.exp(mu_l), np.exp(mu_l - 1.96 * sd_l), np.exp(mu_l + 1.96 * sd_l), (np.exp(sd_l) - 1.0) * 100.0
+                xn = torch.tensor((X_m - mu) / sd, dtype=torch.float32)
+                preds.append(np.exp(lP + net(xn).numpy()))
+        preds = np.stack(preds, axis=0)
+        mean_p = np.mean(preds, axis=0)
+        std_p = np.std(preds, axis=0, ddof=1)
+        hw = self.q_conf[None, :] * std_p
+        lcb = np.maximum(mean_p - hw, 1e-9)
+        ucb = mean_p + hw
+        sig_pct = (std_p / np.maximum(mean_p, 1e-12)) * 100.0
+        return mean_p, lcb, ucb, sig_pct
 
-    def _eval_thermo(self, df):
-        X_th, P_th, _, _, _ = m43.build_thermo_features(df)
+    def _eval_thermo(self, rows):
+        X_t, P_t, meta = ec.build_feasible_thermo_features_and_priors(rows)
         with torch.no_grad():
-            xs = torch.tensor((X_th - self.th_mu) / self.th_sd, dtype=torch.float32)
-            pt = torch.tensor(P_th, dtype=torch.float32)
-            gt = torch.tensor(m43.compute_w_gate(X_th), dtype=torch.float32)
-            op, ow, _, _ = self.th_model(xs, pt, gt)
-            pos = np.exp(op.numpy())
-            w_th = ow.numpy().ravel()
-        return pos[:, 0], pos[:, 1], w_th, pos[:, 2]
+            xn = torch.tensor((X_t - self.th_mu) / self.th_sd, dtype=torch.float32)
+            lP = torch.tensor(np.log(np.clip(P_t, 1e-12, None)), dtype=torch.float32)
+            pred = np.exp((lP + self.th_model(xn)).numpy())
+        return pred, meta
 
-    def predict(self, cfg: dict) -> dict:
+    def predict(self, req: dict) -> dict:
         t0 = time.time()
-        a_mm = float(np.clip(cfg.get("a_mm", 100.0), 60.0, 220.0))
-        b_mm = float(np.clip(cfg.get("b_mm", 100.0), 60.0, 220.0))
-        h_mm = float(np.clip(cfg.get("h_mm", 5.0), 2.0, 12.0))
-        cf = float(np.clip(cfg.get("core_frac", 0.60), 0.15, 0.85))
-        n_g = float(np.clip(cfg.get("n_grad", 2.0), 0.2, 15.0))
-        d_mm = float(np.clip(cfg.get("d_hole_mm", 20.0), 0.0, 0.65 * min(a_mm, b_mm)))
-        bc = str(cfg.get("BC", "SSSS"))
-        if bc not in self.bc_list:
-            bc = "SSSS"
-        load_N = float(np.clip(cfg.get("Load_N", 1000.0), 50.0, 50000.0))
-        zeta = float(np.clip(cfg.get("zeta", 0.02), 0.005, 0.08))
-        pulse = str(cfg.get("pulse", "half_sine"))
-        td_ratio = float(np.clip(cfg.get("td_ratio", 0.75), 0.25, 2.0))
-        dT_K = float(np.clip(cfg.get("dT_K", 200.0), 0.0, 450.0))
-        th_mode = str(cfg.get("Mode", "gradient"))
-        if th_mode not in ("uniform", "gradient"):
-            th_mode = "gradient"
+        gate = ec.check_validity_gate(req)
+        allow_extrap = bool(req.get("allow_extrapolation", False))
+        if (not gate["accepted"]) and (not allow_extrap):
+            return {
+                "latency_ms": round((time.time() - t0) * 1000.0, 2),
+                "gate": gate,
+                "ood": {"status": "REJECTED (OUTSIDE VERIFIED DOMAIN)", "color": "#ef4444", "mean_sigma_pct": None},
+                "error": "Input rejected by ASME V&V 10 hard domain gate (no silent clipping). Route design to live ANSYS verification.",
+            }
 
-        mass_g = compute_mass_g(a_mm, b_mm, h_mm, cf, n_g, d_mm)
+        a_mm = float(req.get("a_mm", 100.0))
+        b_mm = float(req.get("b_mm", 100.0))
+        h_mm = float(req.get("h_mm", 5.0))
+        cf = float(req.get("core_frac", 0.60))
+        n_g = float(req.get("n_grad", 2.0))
+        d_mm = float(req.get("d_hole_mm", 20.0))
+        bc = str(req.get("BC", "SSSS"))
+        load_N = float(req.get("Load_N", 1000.0))
+        zeta = float(np.clip(req.get("zeta", 0.02), 0.005, 0.08))
+        pulse = str(req.get("pulse", "half_sine"))
+        td_ratio = float(np.clip(req.get("td_ratio", 0.75), 0.25, 2.0))
+        dT_K = float(req.get("dT_K", 35.0))
+        h_conv = float(req.get("h_conv_Wm2K", 1000.0))
 
-        # 1. Mechanical 5-seed UQ prediction
-        df_m = pd.DataFrame([{
-            "a_mm": a_mm, "b_mm": b_mm, "h_mm": h_mm,
-            "core_frac": cf, "n_grad": n_g, "d_hole_mm": d_mm,
-            "BC": bc, "Load_N": load_N,
+        mass_g = ec.compute_mass_g(a_mm, b_mm, h_mm, cf, n_g, d_mm)
+
+        mu_p, lcb_p, ucb_p, sig_pct = self._eval_mech_uq([{
+            "a_mm": a_mm, "b_mm": b_mm, "h_mm": h_mm, "core_frac": cf,
+            "n_grad": n_g, "d_hole_mm": d_mm, "BC": bc, "Load_N": load_N,
         }])
-        mu_p, lcb_p, ucb_p, sig_pct = self._eval_mech_uq(df_m)
         f1_Hz = float(mu_p[0, 0])
         w_um = float(mu_p[0, 1] * 1e3)
         s_top = float(mu_p[0, 2])
         s_bot = float(mu_p[0, 3])
         eps_max = float(mu_p[0, 4])
 
-        # Automatic OOD Reliability Flag from calibrated epistemic uncertainty
         mean_sig = float(np.mean(sig_pct[0]))
-        dr = d_mm / min(a_mm, b_mm)
-        ar = max(a_mm / b_mm, b_mm / a_mm)
-        id_thr = getattr(self, "ood_green_thr", 14.0)
-        warn_thr = getattr(self, "ood_warn_thr", 20.0)
-        if mean_sig <= id_thr and dr <= 0.36 and ar <= 2.1:
-            ood_status, ood_color = "IN-DISTRIBUTION (TRUSTED)", "#10b981"
-        elif mean_sig <= warn_thr and dr <= 0.45:
-            ood_status, ood_color = "BOUNDARY CAUTION (MODERATE UQ)", "#f59e0b"
+        if not gate["accepted"]:
+            ood_status, ood_color = "UNSUPPORTED EXTRAPOLATION (FORCED)", "#ef4444"
+        elif mean_sig <= self.ood_green_thr and len(gate["cautions"]) == 0:
+            ood_status, ood_color = "IN-DISTRIBUTION (VERIFIED)", "#10b981"
+        elif mean_sig <= self.ood_warn_thr:
+            ood_status, ood_color = "BOUNDARY CAUTION (CHECK ANSYS)", "#f59e0b"
         else:
-            ood_status, ood_color = "OUT-OF-DISTRIBUTION (HIGH UQ)", "#ef4444"
+            ood_status, ood_color = "HIGH EPISTEMIC UQ (ROUTE TO ANSYS)", "#ef4444"
 
-        # 2. Thermomechanical prediction + softening curve f1(dT)
-        th_bc = bc if bc in ("SSSS", "CCCC") else "SSSS"
-        th_note = "" if bc in ("SSSS", "CCCC") else f"Thermo-PINN trained on SSSS/CCCC (displaying immovable {th_bc} reference)"
+        th_note = "" if bc == "SSSS" else f"Convective Thermo-PINN trained on immovable SSSS-I (displaying SSSS-I thermal reference only; mechanical BC={bc})"
+        dT_grid = np.linspace(10.0, 65.0, 12)
+        th_rows = [{"a_mm": a_mm, "b_mm": b_mm, "h_mm": h_mm, "core_frac": cf, "n_grad": n_g,
+                    "d_hole_mm": d_mm, "dT_hot_K": max(dT_K, 1.0), "h_conv_Wm2K": h_conv}]
+        th_rows += [{"a_mm": a_mm, "b_mm": b_mm, "h_mm": h_mm, "core_frac": cf, "n_grad": n_g,
+                     "d_hole_mm": d_mm, "dT_hot_K": float(v), "h_conv_Wm2K": h_conv} for v in dT_grid]
+        th_pred, th_meta = self._eval_thermo(th_rows)
+        f1_T = float(th_pred[0, 0]) if dT_K > 1e-6 else f1_Hz
+        al_th_MPa = float(th_pred[0, 1]) if dT_K > 1e-6 else 0.0
+        cer_comp_th = float(th_pred[0, 2]) if dT_K > 1e-6 else 0.0
+        dT_cr = float(th_pred[0, 3])
+        T_al_max = float(th_meta[0]["T_Al_max_K"]) if dT_K > 1e-6 else _cfg.T_REF_K
+        f1_curve = [float(v) for v in th_pred[1:, 0]]
 
-        dT_grid = np.linspace(0.0, 450.0, 19)
-        df_th = pd.DataFrame([{
-            "a_mm": a_mm, "b_mm": b_mm, "h_mm": h_mm, "core_frac": cf, "n_grad": n_g,
-            "d_hole_mm": d_mm, "BC": th_bc, "Mode": th_mode, "dT_K": float(dt_v),
-        } for dt_v in np.concatenate([[dT_K], dT_grid])])
-        f1_th_all, dtcr_all, wth_all, stth_all = self._eval_thermo(df_th)
+        sy_al_T = _cfg.material_props_T(T_al_max, 0.0)["yield_Al_MPa"]
+        al_comb_ub = float(ucb_p[0, 3]) + 1.08 * al_th_MPa
+        cer_t_ub = float(ucb_p[0, 2])
+        sf_al = sy_al_T / max(al_comb_ub, 1e-6)
+        sf_cer = _cfg.MATERIAL_LIMITS["Al2O3_tensile_MPa"] / max(cer_t_ub, 1e-6)
 
-        f1_T = float(f1_th_all[0])
-        dT_cr = float(dtcr_all[0])
-        w_th_um = float(wth_all[0]) if dT_K > 1e-6 else 0.0
-        s_top_th = float(stth_all[0]) if dT_K > 1e-6 else 0.0
-        f1_curve = [float(v) if dt_v < 0.96 * dT_cr else 0.0 for dt_v, v in zip(dT_grid, f1_th_all[1:])]
-
-        # 3. Dynamic Harmonic FRF & Universal ODE-PINN Transient Shock Response
         T1_ms = 1000.0 / max(f1_Hz, 1.0)
         tau_eval = np.linspace(0.0, 20.0, 201)
         t_ms = tau_eval / (2.0 * math.pi * f1_Hz) * 1000.0
@@ -197,25 +182,27 @@ class ModelCDigitalTwinEngine:
         daf_peak = float(np.max(np.abs(y_norm)))
         w_dyn_peak = float(np.max(np.abs(w_dyn_um)))
 
-        # Harmonic FRF |H(f)| around both room f1 and hot f1(dT)
-        f_max_frf = max(f1_Hz, f1_T) * 1.85
-        f_frf = np.linspace(max(100.0, 0.1 * f1_Hz), f_max_frf, 180)
-        r_cold = f_frf / max(f1_Hz, 1.0)
-        h_cold = 1.0 / np.sqrt((1.0 - r_cold ** 2) ** 2 + (2.0 * zeta * r_cold) ** 2)
-        r_hot = f_frf / max(f1_T, 1.0)
-        h_hot = 1.0 / np.sqrt((1.0 - r_hot ** 2) ** 2 + (2.0 * zeta * r_hot) ** 2)
+        f6_Hz = 5.1022 * f1_Hz
+        f_frf = np.linspace(max(100.0, 0.1 * f1_Hz), max(f1_Hz, f1_T) * 5.6, 260)
+        h_cold = ec.compute_two_mode_frf(f1_Hz, zeta, f_frf)
+        h_hot = ec.compute_two_mode_frf(f1_T, zeta, f_frf)
 
-        # 4. Through-Thickness E(z) & 1D Nonlinear Heat Conduction T(z) profile
-        layers28 = m43.build_28_layers_parametric(h_mm * 1e-3, cf, n_g, dT_K, mode=th_mode)
-        z_prof_mm = [0.5 * (ly["za"] + ly["zb"]) * 1e3 for ly in layers28]
-        E_prof_GPa = [ly["E"] / 1e9 for ly in layers28]
-        T_prof_K = [ly["T"] for ly in layers28]
+        layers_T = th_meta[0]["layers_T"]
+        z_prof_mm = [0.5 * (zb + zt) * 1e3 for zb, zt, *_ in layers_T]
+        E_prof_GPa = [E / 1e9 for _, _, E, *_ in layers_T]
+        T_prof_K = [Ti if dT_K > 1e-6 else _cfg.T_REF_K for *_, Ti in layers_T]
 
-        latency_ms = (time.time() - t0) * 1000.0
         return {
-            "latency_ms": round(latency_ms, 2),
+            "latency_ms": round((time.time() - t0) * 1000.0, 2),
             "mass_g": round(mass_g, 2),
+            "gate": gate,
             "ood": {"status": ood_status, "color": ood_color, "mean_sigma_pct": round(mean_sig, 2)},
+            "safety": {
+                "T_Al_max_K": round(T_al_max, 2), "Al_yield_T_MPa": round(sy_al_T, 1),
+                "Al_comb_ub_MPa": round(al_comb_ub, 2), "SF_Al": round(sf_al, 3),
+                "Cer_tens_ub_MPa": round(cer_t_ub, 2), "SF_Cer": round(sf_cer, 2),
+                "SF15_Weibull_Pass": bool(sf_al >= 1.5 and cer_t_ub <= _cfg.MATERIAL_LIMITS["Al2O3_weibull_MPa"]),
+            },
             "mech": {
                 "f1_Hz": round(f1_Hz, 2), "f1_lcb95": round(float(lcb_p[0, 0]), 2), "f1_ucb95": round(float(ucb_p[0, 0]), 2), "f1_sig_pct": round(float(sig_pct[0, 0]), 2),
                 "w_um": round(w_um, 3), "w_lcb95": round(float(lcb_p[0, 1] * 1e3), 3), "w_ucb95": round(float(ucb_p[0, 1] * 1e3), 3), "w_sig_pct": round(float(sig_pct[0, 1]), 2),
@@ -224,15 +211,16 @@ class ModelCDigitalTwinEngine:
                 "strain_ue": round(eps_max * 1e6, 2),
             },
             "thermo": {
-                "bc_used": th_bc, "note": th_note, "dT_K": dT_K, "mode": th_mode,
+                "bc_used": "SSSS-I", "note": th_note, "dT_K": dT_K, "h_conv_Wm2K": h_conv, "mode": "convective_kT",
                 "f1_T_Hz": round(f1_T, 2), "dT_cr_K": round(dT_cr, 1),
-                "w_th_um": round(w_th_um, 2), "s_top_th_MPa": round(s_top_th, 1),
+                "w_th_um": 0.0, "s_top_th_MPa": round(cer_comp_th, 1), "s_al_th_MPa": round(al_th_MPa, 1),
                 "safety_margin_K": round(dT_cr - dT_K, 1),
                 "dT_grid": [round(float(v), 1) for v in dT_grid],
                 "f1_curve": [round(v, 1) for v in f1_curve],
             },
             "dynamic": {
                 "pulse": pulse, "zeta": zeta, "td_ratio": td_ratio, "T1_ms": round(T1_ms, 4),
+                "f6_Hz": round(f6_Hz, 1), "frf_model": "2-mode_modal_superposition",
                 "daf_peak": round(daf_peak, 3), "w_dyn_peak_um": round(w_dyn_peak, 3),
                 "t_ms": [round(float(v), 4) for v in t_ms],
                 "w_dyn_um": [round(float(v), 3) for v in w_dyn_um],
@@ -248,17 +236,20 @@ class ModelCDigitalTwinEngine:
         }
 
     def inverse_design(self, req: dict) -> dict:
+        """SF >= 1.5 & Weibull-constrained interior inverse design inside verified Model C bounds."""
         t0 = time.time()
-        target_f1 = float(np.clip(req.get("target_f1_Hz", 4000.0), 1500.0, 9000.0))
-        d_mm = float(np.clip(req.get("d_hole_mm", 20.0), 0.0, 32.0))
+        target_f1 = float(req.get("target_f1_Hz", 4000.0))
+        d_mm = float(req.get("d_hole_mm", 20.0))
         bc = str(req.get("BC", "SSSS"))
-        if bc not in ("SSSS", "CCCC"):
-            bc = "SSSS"
-        min_dtcr = float(np.clip(req.get("min_dT_cr_K", 1500.0), 300.0, 4000.0))
-        a_mm = float(np.clip(req.get("a_mm", 100.0), 70.0, 180.0))
-        b_mm = float(np.clip(req.get("b_mm", 100.0), 70.0, 180.0))
+        a_mm = float(req.get("a_mm", 100.0))
+        b_mm = float(req.get("b_mm", 100.0))
+        dT_K = float(req.get("dT_K", 35.0))
+        h_conv = float(req.get("h_conv_Wm2K", 1000.0))
+        if dT_K > 65.0 or not (70.0 <= a_mm <= 200.0) or not (70.0 <= b_mm <= 200.0):
+            return {"accepted": False, "error": "Inverse query outside verified domain (a,b in [70,200] mm, dT_K <= 65 K)."}
 
-        bounds = np.array([[3.5, 8.5], [0.20, 0.80], [math.log(0.3), math.log(10.0)]], dtype=np.float64)
+        bounds = np.array([[4.0, 7.2], [0.30, 0.72], [math.log(0.5), math.log(5.5)]], dtype=np.float64)
+        al_lim = _cfg.MATERIAL_LIMITS["Al_yield_MPa"] / 1.54
 
         def decode(u):
             s = 1.0 / (1.0 + np.exp(-np.clip(u, -8.0, 8.0)))
@@ -266,27 +257,28 @@ class ModelCDigitalTwinEngine:
             return float(v[0]), float(v[1]), float(math.exp(v[2]))
 
         def eval_batch(u_list):
-            rows = []
+            rows_m, rows_t = [], []
             for u in u_list:
                 h_v, cf_v, n_v = decode(u)
-                rows.append({
-                    "a_mm": a_mm, "b_mm": b_mm, "h_mm": h_v, "core_frac": cf_v,
-                    "n_grad": n_v, "d_hole_mm": d_mm, "BC": bc, "Load_N": 1000.0,
-                    "Mode": "gradient", "dT_K": 250.0,
-                })
-            df = pd.DataFrame(rows)
-            mu_p, _, _, _ = self._eval_mech_uq(df)
-            _, dtcr, _, _ = self._eval_thermo(df)
-            masses = np.array([compute_mass_g(a_mm, b_mm, r["h_mm"], r["core_frac"], r["n_grad"], d_mm) for r in rows])
+                rows_m.append({"a_mm": a_mm, "b_mm": b_mm, "h_mm": h_v, "core_frac": cf_v,
+                               "n_grad": n_v, "d_hole_mm": d_mm, "BC": bc, "Load_N": 1000.0})
+                rows_t.append({"a_mm": a_mm, "b_mm": b_mm, "h_mm": h_v, "core_frac": cf_v,
+                               "n_grad": n_v, "d_hole_mm": d_mm, "dT_hot_K": max(dT_K, 1.0), "h_conv_Wm2K": h_conv})
+            mu_p, _, ucb_p, _ = self._eval_mech_uq(rows_m)
+            th_p, _ = self._eval_thermo(rows_t)
+            masses = np.array([ec.compute_mass_g(a_mm, b_mm, r["h_mm"], r["core_frac"], r["n_grad"], d_mm) for r in rows_m])
             f1 = mu_p[:, 0]
+            al_comb = ucb_p[:, 3] + (1.08 * th_p[:, 1] if dT_K > 1e-6 else 0.0)
+            cer_t = ucb_p[:, 2]
             loss = (
                 260.0 * (((f1 - target_f1) / target_f1) ** 2)
                 + 1.0 * (masses / 200.0)
-                + 40.0 * (np.maximum(0.0, (min_dtcr - dtcr) / min_dtcr) ** 2)
+                + 120.0 * (np.maximum(0.0, (al_comb - al_lim) / al_lim) ** 2)
+                + 120.0 * (np.maximum(0.0, (cer_t - 150.0) / 150.0) ** 2)
             )
-            return loss, f1, masses, dtcr
+            return loss, f1, masses, th_p[:, 3], al_comb
 
-        u = np.array([0.0, 0.0, 0.0], dtype=np.float64)
+        u = np.zeros(3, dtype=np.float64)
         m_v, v_v = np.zeros(3), np.zeros(3)
         eps_fd, lr = 1e-3, 0.10
         for it in range(1, 91):
@@ -294,7 +286,7 @@ class ModelCDigitalTwinEngine:
             for j in range(3):
                 du = np.zeros(3); du[j] = eps_fd
                 bu.extend([u + du, u - du])
-            L, _, _, _ = eval_batch(bu)
+            L, *_ = eval_batch(bu)
             grad = np.array([(L[1 + 2 * j] - L[2 + 2 * j]) / (2.0 * eps_fd) for j in range(3)])
             lr_it = lr * (0.15 + 0.85 * 0.5 * (1.0 + math.cos(math.pi * it / 90.0)))
             m_v = 0.9 * m_v + 0.1 * grad
@@ -302,13 +294,15 @@ class ModelCDigitalTwinEngine:
             u = np.clip(u - lr_it * (m_v / (1.0 - 0.9 ** it)) / (np.sqrt(v_v / (1.0 - 0.999 ** it)) + 1e-8), -6.0, 6.0)
 
         h_opt, cf_opt, n_opt = decode(u)
-        _, f1_f, m_f, dt_f = eval_batch([u])
+        _, f1_f, m_f, dt_f, alc_f = eval_batch([u])
+        sf_al = _cfg.MATERIAL_LIMITS["Al_yield_MPa"] / max(float(alc_f[0]), 1e-6)
         return {
-            "elapsed_s": round(time.time() - t0, 2),
+            "accepted": True, "elapsed_s": round(time.time() - t0, 2),
             "h_mm": round(h_opt, 3), "core_frac": round(cf_opt, 3), "n_grad": round(n_opt, 3),
-            "d_hole_mm": round(d_mm, 2), "BC": bc, "a_mm": a_mm, "b_mm": b_mm,
+            "d_hole_mm": round(d_mm, 2), "BC": bc, "a_mm": a_mm, "b_mm": b_mm, "dT_K": dT_K,
             "pred_f1_Hz": round(float(f1_f[0]), 2), "target_f1_Hz": target_f1,
             "mass_g": round(float(m_f[0]), 2), "pred_dT_cr_K": round(float(dt_f[0]), 1),
+            "Al_comb_ub_MPa": round(float(alc_f[0]), 2), "SF_Al": round(sf_al, 3), "SF15_Pass": bool(sf_al >= 1.5),
         }
 
     def verified_summary(self) -> dict:
@@ -316,15 +310,11 @@ class ModelCDigitalTwinEngine:
         return {
             "load_time_s": round(self.load_time_s, 2),
             "phases": [
-                {"phase": "Phase 1.1", "title": "3D SOLID186 Audit", "headline": "f1: +0.04% SSSS / +0.33% CCCC; max |sigma_zz| = 1.97%"},
-                {"phase": "Phase 1.2", "title": "Parametric Dynamic ODE-PINN", "headline": "6 unseen plates, 3 shock pulses; FRF R2 > 0.99, SRS exact"},
-                {"phase": "Phase 1.3", "title": "Ablation & 5-Seed UQ", "headline": "2.2x-7.0x error drop; 90.6% cal 95% cov; 2.99x OOD flag"},
-                {"phase": "Phase 2.1", "title": "Zero-Data 2D DEM-PINN", "headline": "0% data; +0.16% SSSS / +0.62% CCCC f1 (87x bias drop); 2D R2=0.9999"},
-                {"phase": "Phase 2.2", "title": "Arbitrary Cut-Out DEM", "headline": "Ellipse 30deg, Off-Centre, Twin Holes: 0.12-0.21% f1, 0% data"},
-                {"phase": "Phase 3.1", "title": "Coupled Thermo-DEM", "headline": "Touloukian E(T)+1D conduction: +0.03-0.73% f1, +0.33% dT_cr"},
-                {"phase": "Phase 3.2", "title": "96-Plate Thermo-PINN", "headline": "1.97% f1(T), 3.44% dT_cr (R2=0.9968); 3.5x beat vs Plain ANN"},
-                {"phase": "Phase 4",   "title": "von Karman Nonlinear DEM", "headline": "0% data vs ANSYS NLGEOM,ON: 2D R2>=0.998; +58.3% +/-Z asymmetry"},
-                {"phase": "Phase 5.1", "title": "UQ Pareto & Inverse Design", "headline": "2,438 plates/s; 5/5 live ANSYS inside 95% CI; 4000 Hz hit -0.96%"},
+                {"phase": "Phases U2-U5", "title": "ASME V&V 10 Foundation", "headline": "3D soft-core boundary, 4-corner GCI, clean 2h stresses, convective k(T)"},
+                {"phase": "Phase U7",     "title": "3D Interlaminar & Cut-Outs", "headline": "Model C passes 7/7 3D checks; porous Navier +0.18%, Kirsch +0.24%"},
+                {"phase": "Phase U8",     "title": "Clean CV, B2 Fix & OOD AL", "headline": "Model B2 stress 11.6->7.7%; +12 AL cuts OOD f1 4.03->1.90% (93.3% cov)"},
+                {"phase": "Phase U9",     "title": "Feasible Thermo & SF>=1.5", "headline": "dT=10-65 K Thermo-PINN (0.81% f1); a/h=80 vK DEM 1.76%; SF=1.75-1.82"},
+                {"phase": "Phase U12",    "title": "22-Layer Core, V1-V4 & Safe App", "headline": "Model C a/h=7 3D PASS; 22-layer SF=1.59-1.77; weights_only=True + hard gates"},
             ],
             "figures": figs,
         }
@@ -334,7 +324,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Model C FGM Sandwich Plate — Physics-Informed Digital Twin</title>
+<title>Model C FGM Sandwich Plate — Simulation-Based Structural Design Emulator (ASME V&V 10)</title>
 <style>
   :root { --bg:#0b1120; --card:#111827; --border:#1f2937; --text:#e5e7eb; --muted:#9ca3af; --accent:#38bdf8; --accent2:#f59e0b; }
   * { box-sizing:border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
@@ -372,7 +362,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 <body>
 <header>
   <div>
-    <h1>Model C Al/Al<sub>2</sub>O<sub>3</sub> FGM Sandwich Plate — Physics-Informed Digital Twin</h1>
+    <h1>Model C Al/Al<sub>2</sub>O<sub>3</sub> FGM Sandwich Plate — Simulation-Based Structural Design Emulator</h1>
     <div class="sub">Real-Time PyTorch Inference: 5-Seed Calibrated UQ + Hard-IC Dynamic ODE-PINNs + Touloukian Thermo-PINN + Gradient Inverse Design</div>
   </div>
   <div style="display:flex;align-items:center;gap:12px;">
@@ -548,6 +538,12 @@ async function updateTwin() {
 
   document.getElementById("latencyBadge").textContent = `PyTorch Latency: ${d.latency_ms} ms`;
   const ob = document.getElementById("oodBadge");
+  if (d.gate && !d.gate.accepted) {
+    ob.textContent = `REJECTED: ${d.gate.violations[0]}`;
+    ob.style.background = d.ood.color;
+    document.getElementById("thNote").textContent = d.error;
+    return;
+  }
   ob.textContent = `${d.ood.status} (sigma=${d.ood.mean_sigma_pct}%)`;
   ob.style.background = d.ood.color;
 
@@ -655,29 +651,35 @@ def make_handler(engine: ModelCDigitalTwinEngine):
     return TwinHandler
 
 
-def run_self_test(engine: ModelCDigitalTwinEngine):
-    print("=== PHASE 5.2 DIGITAL TWIN SELF-TEST AUDIT ===")
-    print(f"  Loaded all 3 PyTorch PINN bundles (5-seed UQ + 3 ODE-PINNs + Thermo-PINN) in {engine.load_time_s:.2f} s")
+def run_self_test(engine=None):
+    print("=== ASME V&V 10 SIMULATION-BASED STRUCTURAL DESIGN EMULATOR SELF-TEST ===")
+    if engine is None:
+        engine = ModelCDigitalTwinEngine()
+    print(f"  Loaded SHA-256 verified weights_only=True bundles (10-boot AL + Feasible Thermo + 3 ODE-PINNs) in {engine.load_time_s:.2f} s")
 
-    # 1. Baseline Model C (100x100x5 mm, cf=0.60, n=2.0, D=20 mm, 1000 N, 200 K grad)
-    r_base = engine.predict({"a_mm": 100, "b_mm": 100, "h_mm": 5.0, "core_frac": 0.60, "n_grad": 2.0, "d_hole_mm": 20.0, "BC": "SSSS", "Load_N": 1000.0, "dT_K": 200.0, "Mode": "gradient", "pulse": "half_sine", "td_ratio": 0.75, "zeta": 0.02})
-    print(f"  [Baseline Model C] Latency={r_base['latency_ms']:.1f} ms | Status={r_base['ood']['status']} (sigma={r_base['ood']['mean_sigma_pct']}%)")
+    # 1. Verified interior baseline at dT=35 K (SF >= 1.5 window)
+    r_base = engine.predict({"a_mm": 100, "b_mm": 100, "h_mm": 5.0, "core_frac": 0.60, "n_grad": 2.0,
+                             "d_hole_mm": 20.0, "BC": "SSSS", "Load_N": 1000.0, "dT_K": 35.0, "h_conv_Wm2K": 1000.0,
+                             "pulse": "half_sine", "td_ratio": 0.75, "zeta": 0.02})
+    assert r_base["gate"]["accepted"], f"Baseline rejected: {r_base['gate']}"
+    print(f"  [Baseline Model C] Latency={r_base['latency_ms']:.1f} ms | Gate=ACCEPTED | Status={r_base['ood']['status']} (sigma={r_base['ood']['mean_sigma_pct']}%)")
     print(f"     Mech : f1={r_base['mech']['f1_Hz']:.1f} Hz [{r_base['mech']['f1_lcb95']:.0f}, {r_base['mech']['f1_ucb95']:.0f}] | w={r_base['mech']['w_um']:.2f} um | s_top={r_base['mech']['s_top_MPa']:.2f} MPa")
-    print(f"     Shock: Half-Sine DAF={r_base['dynamic']['daf_peak']:.3f}x -> w_dyn_peak={r_base['dynamic']['w_dyn_peak_um']:.2f} um")
-    print(f"     Therm: f1(200K)={r_base['thermo']['f1_T_Hz']:.1f} Hz | dT_cr={r_base['thermo']['dT_cr_K']:.0f} K | w_th={r_base['thermo']['w_th_um']:+.1f} um")
+    print(f"     FRF  : 2-Mode (Mode 1 + Mode 6 at {r_base['dynamic']['f6_Hz']:.0f} Hz) | Half-Sine DAF={r_base['dynamic']['daf_peak']:.3f}x")
+    print(f"     Therm: f1(35K)={r_base['thermo']['f1_T_Hz']:.1f} Hz | dT_cr={r_base['thermo']['dT_cr_K']:.0f} K | SF_Al={r_base['safety']['SF_Al']:.2f} | SF_Cer={r_base['safety']['SF_Cer']:.1f}")
 
-    # 2. Extreme OOD test (huge hole D=52 mm on 100 mm plate)
-    r_ood = engine.predict({"a_mm": 100, "b_mm": 100, "h_mm": 3.0, "core_frac": 0.60, "n_grad": 2.0, "d_hole_mm": 52.0, "BC": "SSSS", "Load_N": 1000.0})
-    print(f"  [Extreme OOD Test] Status={r_ood['ood']['status']} (sigma={r_ood['ood']['mean_sigma_pct']}%)")
+    # 2. Hard domain rejection test (unsupported h=2.0 mm, D=68 mm, Load=20 kN, dT=250 K)
+    r_rej = engine.predict({"a_mm": 100, "b_mm": 100, "h_mm": 2.0, "core_frac": 0.60, "n_grad": 2.0,
+                            "d_hole_mm": 68.0, "BC": "SSSS", "Load_N": 20000.0, "dT_K": 250.0})
+    assert not r_rej["gate"]["accepted"] and len(r_rej["gate"]["violations"]) >= 3
+    print(f"  [Hard Domain Gate] Rejected unsupported input with {len(r_rej['gate']['violations'])} violations (no silent clipping).")
 
-    # 3. Interactive Inverse Design API test (Target f1 = 4200 Hz, D = 20 mm)
-    r_inv = engine.inverse_design({"target_f1_Hz": 4200.0, "d_hole_mm": 20.0, "BC": "SSSS", "min_dT_cr_K": 1800.0})
-    print(f"  [Inverse API Test] Converged in {r_inv['elapsed_s']:.2f} s -> h={r_inv['h_mm']} mm, cf={r_inv['core_frac']}, n={r_inv['n_grad']} | Mass={r_inv['mass_g']} g | f1={r_inv['pred_f1_Hz']} Hz (target 4200.0) | dT_cr={r_inv['pred_dT_cr_K']} K")
+    # 3. SF >= 1.5 constrained inverse design at dT=35 K
+    r_inv = engine.inverse_design({"target_f1_Hz": 4000.0, "d_hole_mm": 20.0, "BC": "SSSS", "dT_K": 35.0, "h_conv_Wm2K": 1000.0})
+    print(f"  [SF>=1.5 Inverse ] Converged in {r_inv['elapsed_s']:.2f} s -> h={r_inv['h_mm']} mm, cf={r_inv['core_frac']}, n={r_inv['n_grad']} | Mass={r_inv['mass_g']} g | f1={r_inv['pred_f1_Hz']} Hz | SF_Al={r_inv['SF_Al']:.2f}")
 
-    # 4. Summary & Figures check
     s = engine.verified_summary()
-    print(f"  [Verified Ledger ] {len(s['phases'])} completed phases | {len(s['figures'])} publication figures found in paper_figures/")
-    print("Self-test PASSED cleanly.")
+    print(f"  [Verified Ledger ] {len(s['phases'])} audited phases | {len(s['figures'])} figures in paper_figures/")
+    print("Self-test PASSED cleanly (100% ANSYS-free, weights_only=True).")
 
 
 if __name__ == "__main__":
@@ -689,7 +691,7 @@ if __name__ == "__main__":
     port = 8050
     url = f"http://127.0.0.1:{port}"
     server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(engine))
-    print(f"=== Model C Physics-Informed Digital Twin Running at {url} ===")
+    print(f"=== Model C Simulation-Based Structural Design Emulator Running at {url} ===")
     print("Press Ctrl+C in this terminal to stop the server.")
     threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:
