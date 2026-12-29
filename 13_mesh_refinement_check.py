@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import glob
 import time
 import math
@@ -7,8 +8,8 @@ import numpy as np
 import pandas as pd
 from ansys.mapdl.core import launch_mapdl
 
-ANSYS_TEMP = os.path.join(r"D:\PINN_Project\ansys_temp", f"mesh_ref_{int(time.time())}")
-RESULTS_DIR = r"D:\PINN_Project\results"
+ANSYS_TEMP = os.path.join(str(_cfg.WORK_DIR), f"mesh_ref_{int(time.time())}")
+RESULTS_DIR = str(_cfg.RESULTS_DIR)
 FINE_VIS_DIR = os.path.join(RESULTS_DIR, "ansys_visuals_fine")
 os.makedirs(ANSYS_TEMP, exist_ok=True)
 os.makedirs(FINE_VIS_DIR, exist_ok=True)

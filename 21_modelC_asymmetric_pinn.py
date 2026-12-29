@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import glob
 import time
 import math
@@ -15,7 +16,7 @@ SEED = 42
 np.random.seed(SEED)
 torch.manual_seed(SEED)
 
-RESULTS_DIR = r"D:\PINN_Project\results"
+RESULTS_DIR = str(_cfg.RESULTS_DIR)
 DATA_CSV = os.path.join(RESULTS_DIR, "20_modelC_fine24_dataset.csv")
 NODAL_DIR = os.path.join(RESULTS_DIR, "modelC_fine24_nodal")
 MODEL_BUNDLE = os.path.join(RESULTS_DIR, "21_modelC_fine24_pinn_bundle.pt")

@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import math
 import time
 import numpy as np
@@ -6,7 +7,7 @@ import pandas as pd
 from scipy.stats import qmc
 from ansys.mapdl.core import launch_mapdl
 
-BASE_DIR = r"D:\PINN_Project"
+BASE_DIR = str(_cfg.BASE_DIR)
 WORK_DIR = os.path.join(BASE_DIR, "ansys_temp", f"modelC_fine24_buck_{int(time.time())}")
 OUT_CSV = os.path.join(BASE_DIR, "results", "modelC_fine24_buckling_dataset.csv")
 AUDIT_CSV = os.path.join(BASE_DIR, "results", "modelC_fine24_vs_0p5mm_buckling_audit.csv")

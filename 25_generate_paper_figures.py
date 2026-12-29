@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import math
 import shutil
 import numpy as np
@@ -28,8 +29,8 @@ plt.rcParams.update({
     "axes.linewidth": 0.8,
 })
 
-RESULTS_DIR = r"D:\PINN_Project\results"
-FIG_DIR = r"D:\PINN_Project\paper_figures"
+RESULTS_DIR = str(_cfg.RESULTS_DIR)
+FIG_DIR = str(_cfg.FIG_DIR)
 os.makedirs(FIG_DIR, exist_ok=True)
 
 E_AL, NU_AL, RHO_AL = 70e9, 0.30, 2707.0

@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import time
 import numpy as np
 import pandas as pd
@@ -8,7 +9,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.neural_network import MLPRegressor
 from sklearn.metrics import r2_score, mean_squared_error, mean_absolute_percentage_error
 
-RESULTS_DIR = r"D:\PINN_Project\results"
+RESULTS_DIR = str(_cfg.RESULTS_DIR)
 CSV_PATH = os.path.join(RESULTS_DIR, "02_paper_300_dataset.csv")
 PLOT_PATH = os.path.join(RESULTS_DIR, "03_paper_ann_parity.png")
 

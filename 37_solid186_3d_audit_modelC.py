@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import math
 import time
 import numpy as np
@@ -6,7 +7,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from ansys.mapdl.core import launch_mapdl
 
-BASE_DIR = r"D:\PINN_Project"
+BASE_DIR = str(_cfg.BASE_DIR)
 WORK_DIR = os.path.join(BASE_DIR, "ansys_temp", f"modelC_3d_solid186_{int(time.time())}")
 OUT_DIR = os.path.join(BASE_DIR, "results", "ansys_3d_solid186_audit_modelC")
 FIG_DIR = os.path.join(BASE_DIR, "paper_figures")

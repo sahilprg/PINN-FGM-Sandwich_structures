@@ -15,10 +15,10 @@ ansys_temp/
 *.stat
 *.lock
 *.zip
+
 # Local binary checkpoints & ANSYS databases
 *.pt
 *.db
-ansys_temp/
 
 # LaTeX build artifacts
 main.aux
@@ -29,19 +29,11 @@ main.fls
 main.fdb_latexmk
 main.synctex.gz
 
-
-# LaTeX build artifacts
-main.aux
-main.log
-main.out
-main.toc
-main.fls
-main.fdb_latexmk
-main.synctex.gz
-
-
-# Keep lightweight inference bundles (<600 KB total) for portable Digital Twin
+# Whitelist lightweight inference bundles (<1 MB total) for portable Digital Twin & V&V reproducibility
+!results/**/*_bundle.pt
 !results/pinn_ablation_uq_modelC/modelC_5seed_uq_ensemble_bundle.pt
 !results/pinn_parametric_dynamics_modelC/parametric_dynamic_twin_bundle.pt
 !results/pinn_thermomechanical_modelC/modelC_parametric_thermomechanical_pinn_bundle.pt
 !results/vv_phase_u3_audit/modelC_clean_10boot_conformal_bundle.pt
+!results/vv_phase_u8_audit/modelC_clean_al_10boot_conformal_bundle.pt
+!results/vv_phase_u9_audit/modelC_feasible_thermo_pinn_bundle.pt

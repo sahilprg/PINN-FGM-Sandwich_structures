@@ -1,0 +1,4 @@
+Model,near_rim_0_max_trz,near_rim_0_max_ttz,near_rim_0_max_szz,near_rim_0_if_trz,near_rim_22p5_max_trz,near_rim_22p5_max_ttz,near_rim_22p5_max_szz,near_rim_22p5_if_trz,mid_0_max_trz,mid_0_max_ttz,mid_0_max_szz,mid_0_if_trz,edge_mid_x_max_trz,edge_mid_x_max_ttz,edge_mid_x_max_szz,edge_mid_x_if_trz
+ModelA_Wax500,0.07386,0.0,0.02366,0.03019,0.06571,0.00828,0.02194,0.02964,0.09848,0.0,0.04531,0.09848,0.15957,0.0,0.04654,0.15654
+ModelB1_Wax500,0.05127,0.0,0.03089,0.02569,0.04397,0.00522,0.02973,0.02495,0.09439,0.0,0.04376,0.09426,0.15632,0.0,0.04551,0.15227
+ModelC_Cer,0.0094,0.0,0.04339,0.0053,0.01677,0.00272,0.04126,0.00799,0.13057,0.0,0.04377,0.11488,0.21114,0.0,0.04749,0.18277

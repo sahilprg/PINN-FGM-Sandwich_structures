@@ -378,6 +378,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
   <div style="display:flex;align-items:center;gap:12px;">
     <span id="latencyBadge" style="font-size:12px;color:#94a3b8;">Latency: -- ms</span>
     <span id="oodBadge" class="badge" style="background:#10b981;">LOADING...</span>
+    <div style="font-size:11px;color:#cbd5e1;margin-top:4px;">VERIFIED ENVELOPE: Model C a/h &ge; 10 (soft cores &ge; 20) | D/min(a,b) &le; 0.40 | SSSS-I &Delta;T<sub>hot</sub> &le; 50 K elastic (&le; 35 K for SF &ge; 1.5). Red/amber OOD &sigma; alarm routes design to live ANSYS verification.</div>
   </div>
 </header>
 

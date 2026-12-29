@@ -1,10 +1,11 @@
 import os
+import config as _cfg
 import time
 import math
 import numpy as np
 from ansys.mapdl.core import launch_mapdl
 
-ANSYS_TEMP = os.path.join(r"D:\PINN_Project\ansys_temp", f"m0p5_{int(time.time())}")
+ANSYS_TEMP = os.path.join(str(_cfg.WORK_DIR), f"m0p5_{int(time.time())}")
 os.makedirs(ANSYS_TEMP, exist_ok=True)
 
 E_AL, NU_AL, RHO_AL = 70e9, 0.30, 2707.0

@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import math
 import time
 import inspect
@@ -13,7 +14,7 @@ from ansys.mapdl.core import launch_mapdl
 torch.manual_seed(42)
 np.random.seed(42)
 
-BASE_DIR = r"D:\PINN_Project"
+BASE_DIR = str(_cfg.BASE_DIR)
 WORK_DIR = os.path.join(BASE_DIR, "ansys_temp", f"modelC_invdesign_{int(time.time())}")
 OUT_DIR = os.path.join(BASE_DIR, "results", "pinn_inverse_design_modelC")
 FIG_DIR = os.path.join(BASE_DIR, "paper_figures")

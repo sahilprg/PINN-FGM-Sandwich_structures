@@ -1,0 +1,8 @@
+Dataset,N_Plates,ANN_MAPE_mean,ANN_MAPE_sd,ANN_R2_mean,Prior_MAPE_mean,Prior_MAPE_sd,Prior_R2_mean,ANN_Stress_MAPE,Prior_Stress_MAPE,NB_t,NB_p,Naive_p,Note
+ModelA_Clean_Full,360,6.04,0.79,0.9923,3.86,0.6,0.9981,9.05,6.44,6.772,0.0,0.0,
+ModelA_Clean_ShellValid_ah10,279,6.14,0.97,0.9915,4.32,0.82,0.9972,9.01,7.2,6.348,0.0,0.0,
+ModelB1_Clean_Full,360,10.7,0.8,0.9736,5.16,0.46,0.9975,12.42,8.44,12.551,0.0,0.0,
+ModelB1_Clean_ShellValid_ah10,284,10.8,1.06,0.9753,6.2,0.92,0.9974,12.1,10.22,9.119,0.0,0.0,
+ModelB2_Clean_OldMaxQzPrior,360,6.48,0.52,0.99,4.92,0.46,0.9924,8.68,11.62,5.567,1e-05,0.0,m48 max_Qz prior
+ModelB2_Clean_OuterSkinPrior,360,6.48,0.52,0.99,3.82,0.35,0.9973,8.68,7.72,8.522,0.0,0.0,Outer-skin stress prior
+ModelC_Clean_2h,360,5.13,0.48,0.9944,3.14,0.5,0.9982,5.69,4.37,8.027,0.0,0.0,

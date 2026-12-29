@@ -58,3 +58,26 @@ python tests/test_section_integrals.py   # 5/5 analytical & section-integral uni
 python make_bundles.py                   # Verifies portable bundles (<600 KB) & Digital Twin self-test
 python 46_digital_twin_app.py            # Launches local web Digital Twin (uses 39/38/43 bundles; 50 uses 48's clean 10-boot bundle)
 ```
+
+## Script-to-Artifact Reproducibility Map
+
+All 53 numbered scripts resolve directories via `config.py` (zero hard-coded local paths). Solver environment: **Python 3.12.2** + **ANSYS Mechanical APDL 2024 R1 (v24.1)** via `ansys-mapdl-core==0.74.1`.
+
+| Scripts | Role & Status | Key Output CSVs / Bundles | Figures |
+| :--- | :--- | :--- | :--- |
+| `01`--`03` | Stage-1 literature verification (Nguyen 2015 / Singh 2024) & baseline ANN | `01_paper_validation.csv`, `02_paper_dataset.csv` | `fig01`--`fig02` |
+| `04`--`14` | **Legacy coarse-mesh prototypes** (600-plate coarse datasets & mesh sweeps; superseded by Fine-24 `15`--`21`) | `05_modelA_*.csv` .. `14_ultrafine_*.csv` | `fig03`--`fig05` |
+| `15`--`21` | Fine-24 (`a/24`) datasets & baseline Mindlin-PINN surrogates (Models A, B1, B2, C) | `15_modelA_fine24_*.csv`, `17_modelB1/B2_*.csv`, `20_modelC_fine24_*.csv` | `fig06`--`fig12` |
+| `22`--`29` | 0.5 mm 125k-node Model C audit, 6-BC baselines & report figures | `24_modelC_0p5mm_6BC_baseline.csv` | `fig13`--`fig16` |
+| `30`--`36`, `38` | 0.5 mm linear buckling, harmonic/transient forced vibration & dynamic/buckling surrogates | `modelC_fine24_buckling_dataset.csv`, `parametric_dynamic_twin_bundle.pt` | `fig17`--`fig24` |
+| `37`, `39`--`45` | 3D `SOLID186` check, controlled physics ablation, zero-data DEM (circle/arbitrary/thermal/von Karman), Thermo-PINN & prototype inverse design (`45` superseded by `50`/`53`) | `pinn_ablation_uq_modelC/`, `pinn_dem_arbitrary_cutouts_modelC/`, `pinn_thermomechanical_modelC/` | `fig25`--`fig36` |
+| `46` | Portable interactive web Digital Twin (runs ANSYS-free from committed `<1 MB` bundles) | Uses committed `*_bundle.pt` | Live UI |
+| `47`--`50` | ASME V&V 10 Phases U2--U5: 3D soft-core validity map, 4-corner GCI, clean Model C 5x5 CV + 15 OOD plates, strength/buckling/thermal envelope, interior inverse design | `results/vv_phase_u2_audit/` .. `results/vv_phase_u5_audit/`, `modelC_clean_10boot_conformal_bundle.pt` | `fig37`--`fig40` |
+| `51` | **Phase U7:** True interior/edge 3D interlaminar shear, expanded `CCCC`/`CFFF`/`D/a=0.35` validity map + 10% stress gate, exact Script `41` (`28x14 mm` ellipse) convergence, analytical porous Navier + Kirsch SCF, live 10-plate ANSYS Mori--Tanaka | `results/vv_phase_u7_audit/*.csv` | `fig41` |
+| `52` | **Phase U8:** Clean `2h`-excluded stresses for A/B1/B2, shell-valid filtered 5x5 CV, Model B2 outer-skin stress-prior fix, Nadeau--Bengio corrected t-tests, per-plate 15-plate OOD CSV & +12 large-hole active learning | `results/vv_phase_u8_audit/*.csv`, `modelC_clean_al_10boot_conformal_bundle.pt` | `fig42` |
+| `53` | **Phase U9:** Repaired pure-shear & masked post-buckling thermal CSVs, 60-plate feasible-window Thermo-PINN (`dT = 10-65 K`), admissible `a/h=80` von Karman DEM, `SF >= 1.5` inverse design & tensor-superposition ANSYS check | `results/vv_phase_u9_audit/*.csv`, `modelC_feasible_thermo_pinn_bundle.pt` | `fig43` |
+
+### Verified Validity Envelope
+- **Model C (`SHELL281` surrogate):** Valid (`|df1|, |dw| <= 2%`, `|ds_rim| <= 10%`) across `SSSS-M`, `CCCC`, `CFFF`, and `D/a <= 0.35` for `a/h >= 10`; soft-core Models A/B1 require `a/h >= 20` (or `E_core >= 1,000 MPa`).
+- **Thermal service window (`SSSS-I`):** Elastic up to `dT_hot ~ 50 K` (`SF = 1.02-1.20`); enforcing `SF >= 1.5` on Al yield + Weibull ceramic allowable (`150 MPa`) caps service to `dT_hot <= 35 K` (`h_conv = 1,000-5,000 W/m2K`).
+- **Out-of-distribution (OOD):** Base 360-plate ensemble under-predicts large-hole `CCCC` plates (`D/a = 0.51-0.63`) by `8.6%-19.5%`; +12 active-learning plates reduce large-hole `CCCC` error from `14.32%` to `2.55%` and raise overall 15-plate OOD 95% coverage to `93.3%`.

@@ -1,12 +1,13 @@
 import os
+import config as _cfg
 import time
 import math
 import numpy as np
 import pandas as pd
 from ansys.mapdl.core import launch_mapdl
 
-ANSYS_TEMP = os.path.join(r"D:\PINN_Project\ansys_temp", f"modelC_0p5_6bc_{int(time.time())}")
-RESULTS_DIR = r"D:\PINN_Project\results"
+ANSYS_TEMP = os.path.join(str(_cfg.WORK_DIR), f"modelC_0p5_6bc_{int(time.time())}")
+RESULTS_DIR = str(_cfg.RESULTS_DIR)
 OUT_CSV = os.path.join(RESULTS_DIR, "24_modelC_0p5mm_6BC_baseline.csv")
 FINE24_CSV = os.path.join(RESULTS_DIR, "19_modelC_verification.csv")
 os.makedirs(ANSYS_TEMP, exist_ok=True)

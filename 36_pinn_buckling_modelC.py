@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import math
 import time
 import numpy as np
@@ -13,7 +14,7 @@ import matplotlib.pyplot as plt
 torch.manual_seed(42)
 np.random.seed(42)
 
-BASE_DIR = r"D:\PINN_Project"
+BASE_DIR = str(_cfg.BASE_DIR)
 DATA_CSV = os.path.join(BASE_DIR, "results", "modelC_fine24_buckling_dataset.csv")
 OUT_DIR = os.path.join(BASE_DIR, "results", "pinn_buckling_modelC")
 FIG_DIR = os.path.join(BASE_DIR, "paper_figures")

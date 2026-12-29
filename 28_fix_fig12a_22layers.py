@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
@@ -14,7 +15,7 @@ plt.rcParams.update({
     "savefig.dpi": 250,
 })
 
-FIG_DIR = r"D:\PINN_Project\paper_figures"
+FIG_DIR = str(_cfg.FIG_DIR)
 
 # Exact ANSYS SLIST Model C Baseline: h = 5.0 mm, 60% core (20 x 0.15 mm), n = 2.0
 E_AL, E_CER = 70.0, 380.0

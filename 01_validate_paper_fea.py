@@ -1,11 +1,12 @@
 import os
+import config as _cfg
 import math
 import numpy as np
 import pandas as pd
 
 # Keep ANSYS scratch files and saved CSV outputs on D: drive
-ANSYS_TEMP = r"D:\PINN_Project\ansys_temp"
-RESULTS_DIR = r"D:\PINN_Project\results"
+ANSYS_TEMP = str(_cfg.WORK_DIR)
+RESULTS_DIR = str(_cfg.RESULTS_DIR)
 os.makedirs(ANSYS_TEMP, exist_ok=True)
 os.makedirs(RESULTS_DIR, exist_ok=True)
 

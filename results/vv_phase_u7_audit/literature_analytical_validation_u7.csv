@@ -1,0 +1,4 @@
+Benchmark,Reference_Type,Ref_Val,SHELL281_Val,SOLID186_Val,SHELL_vs_Ref_pct,SHELL_vs_3D_pct
+Porous_111_n1_e0p2_Even,Exact_Navier_FSDT,1.31305,1.31547,1.31741,0.184,-0.147
+Porous_111_n1_e0p2_Uneven,Exact_Navier_FSDT,1.37549,1.37806,1.38017,0.187,-0.153
+Circular_Hole_Kirsch_SCF_Da0p1,Exact_Kirsch_Howland,3.03,3.0373,,0.241,

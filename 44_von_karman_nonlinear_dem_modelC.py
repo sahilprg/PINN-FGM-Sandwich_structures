@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import math
 import time
 import numpy as np
@@ -15,7 +16,7 @@ torch.set_default_dtype(torch.float64)
 torch.manual_seed(42)
 np.random.seed(42)
 
-BASE_DIR = r"D:\PINN_Project"
+BASE_DIR = str(_cfg.BASE_DIR)
 WORK_DIR = os.path.join(BASE_DIR, "ansys_temp", f"modelC_vonkarman_{int(time.time())}")
 OUT_DIR = os.path.join(BASE_DIR, "results", "pinn_von_karman_modelC")
 FIG_DIR = os.path.join(BASE_DIR, "paper_figures")

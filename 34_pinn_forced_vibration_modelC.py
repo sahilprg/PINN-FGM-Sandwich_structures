@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import math
 import time
 import numpy as np
@@ -10,7 +11,7 @@ import matplotlib.pyplot as plt
 torch.manual_seed(42)
 np.random.seed(42)
 
-BASE_DIR = r"D:\PINN_Project"
+BASE_DIR = str(_cfg.BASE_DIR)
 HARM_UNI_CSV = os.path.join(BASE_DIR, "results", "ansys_harmonic_modelC_0p5mm", "modelC_0p5mm_harmonic_frf_curves.csv")
 HARM_UNI_SUM = os.path.join(BASE_DIR, "results", "ansys_harmonic_modelC_0p5mm", "modelC_0p5mm_harmonic_summary.csv")
 HARM_OFF_CSV = os.path.join(BASE_DIR, "results", "ansys_harmonic_offcenter_modelC_0p5mm", "modelC_0p5mm_harmonic_offcenter_frf_curves.csv")

@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import glob
 import time
 import math
@@ -8,8 +9,8 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 from ansys.mapdl.core import launch_mapdl
 
-ANSYS_TEMP = os.path.join(r"D:\PINN_Project\ansys_temp", f"vis_{int(time.time())}")
-VIS_DIR = r"D:\PINN_Project\results\ansys_visuals"
+ANSYS_TEMP = os.path.join(str(_cfg.WORK_DIR), f"vis_{int(time.time())}")
+VIS_DIR = os.path.join(str(_cfg.RESULTS_DIR), "ansys_visuals")
 os.makedirs(ANSYS_TEMP, exist_ok=True)
 os.makedirs(VIS_DIR, exist_ok=True)
 

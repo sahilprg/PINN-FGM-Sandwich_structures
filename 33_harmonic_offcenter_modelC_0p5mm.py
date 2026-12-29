@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import math
 import time
 import shutil
@@ -6,7 +7,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from ansys.mapdl.core import launch_mapdl
 
-BASE_DIR = r"D:\PINN_Project"
+BASE_DIR = str(_cfg.BASE_DIR)
 SRC_DB = os.path.join(
     BASE_DIR, "results", "ansys_visuals_modelC_0p5mm", "sandwich_modelC_asym_0p5mm.db"
 )

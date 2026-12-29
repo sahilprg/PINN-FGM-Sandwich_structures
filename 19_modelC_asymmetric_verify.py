@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import time
 import math
 import numpy as np
@@ -6,8 +7,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from ansys.mapdl.core import launch_mapdl
 
-ANSYS_TEMP = os.path.join(r"D:\PINN_Project\ansys_temp", f"modelC_ver_{int(time.time())}")
-RESULTS_DIR = r"D:\PINN_Project\results"
+ANSYS_TEMP = os.path.join(str(_cfg.WORK_DIR), f"modelC_ver_{int(time.time())}")
+RESULTS_DIR = str(_cfg.RESULTS_DIR)
 BASE_F24_CSV = os.path.join(RESULTS_DIR, "17_fine24_baseline_comparison.csv")
 os.makedirs(ANSYS_TEMP, exist_ok=True)
 os.makedirs(RESULTS_DIR, exist_ok=True)

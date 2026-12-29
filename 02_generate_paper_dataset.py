@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import time
 import math
 import numpy as np
@@ -6,8 +7,8 @@ import pandas as pd
 from scipy.stats import qmc
 from ansys.mapdl.core import launch_mapdl
 
-ANSYS_TEMP = os.path.join(r"D:\PINN_Project\ansys_temp", f"run_{int(time.time())}")
-RESULTS_DIR = r"D:\PINN_Project\results"
+ANSYS_TEMP = os.path.join(str(_cfg.WORK_DIR), f"run_{int(time.time())}")
+RESULTS_DIR = str(_cfg.RESULTS_DIR)
 OUT_CSV = os.path.join(RESULTS_DIR, "02_paper_300_dataset.csv")
 os.makedirs(ANSYS_TEMP, exist_ok=True)
 os.makedirs(RESULTS_DIR, exist_ok=True)

@@ -1,0 +1,4 @@
+Variant,n_elems_3D,f1_3D_Hz,w_3D_mm,s_rim_3D_MPa,SHELL_vs_3D_f1_pct,SHELL_vs_3D_w_pct,SHELL_vs_3D_srim_pct
+3D_Base_FullFace,3840,2128.14,0.018469,3.99,-15.71,22.04,-64.8
+3D_Refined_4x_FullFace,16128,2128.04,0.018472,4.0,-15.71,22.01,-64.89
+3D_Base_MidSurfLineBC,3840,1164.4,0.030102,4.389,54.05,-25.13,-68.0

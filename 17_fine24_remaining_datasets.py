@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import time
 import math
 import numpy as np
@@ -6,7 +7,7 @@ import pandas as pd
 from scipy.stats import qmc
 from ansys.mapdl.core import launch_mapdl
 
-RESULTS_DIR = r"D:\PINN_Project\results"
+RESULTS_DIR = str(_cfg.RESULTS_DIR)
 BASE_CSV = os.path.join(RESULTS_DIR, "17_fine24_baseline_comparison.csv")
 B1_CSV = os.path.join(RESULTS_DIR, "17_modelB1_fine24_dataset.csv")
 B2_CSV = os.path.join(RESULTS_DIR, "17_modelB2_fine24_dataset.csv")
@@ -318,7 +319,7 @@ if __name__ == "__main__":
     # =========================================================================
     # SESSION 1: 3-MODEL FINE-24 BASELINE TABLE + MODEL B1 (360 GRADED WAX)
     # =========================================================================
-    temp_1 = os.path.join(r"D:\PINN_Project\ansys_temp", f"f24_base_B1_{int(time.time())}")
+    temp_1 = os.path.join(str(_cfg.WORK_DIR), f"f24_base_B1_{int(time.time())}")
     os.makedirs(temp_1, exist_ok=True)
     print("Launching ANSYS Session 1 (-smp -m 512 -db 256) for Fine-24 Baselines + Model B1...")
     mapdl = launch_mapdl(
@@ -381,7 +382,7 @@ if __name__ == "__main__":
     # =========================================================================
     # SESSION 2: MODEL B2 (360 GRADED Al/Al2O3 ALUMINA PANELS, 1000 N)
     # =========================================================================
-    temp_2 = os.path.join(r"D:\PINN_Project\ansys_temp", f"f24_B2_{int(time.time())}")
+    temp_2 = os.path.join(str(_cfg.WORK_DIR), f"f24_B2_{int(time.time())}")
     os.makedirs(temp_2, exist_ok=True)
     print("Launching ANSYS Session 2 (-smp -m 512 -db 256) for Model B2 Fine-24 (Al/Al2O3)...")
     mapdl2 = launch_mapdl(

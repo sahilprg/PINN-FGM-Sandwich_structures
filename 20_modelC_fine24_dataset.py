@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import time
 import math
 import numpy as np
@@ -6,8 +7,8 @@ import pandas as pd
 from scipy.stats import qmc
 from ansys.mapdl.core import launch_mapdl
 
-ANSYS_TEMP = os.path.join(r"D:\PINN_Project\ansys_temp", f"modelC_f24_{int(time.time())}")
-RESULTS_DIR = r"D:\PINN_Project\results"
+ANSYS_TEMP = os.path.join(str(_cfg.WORK_DIR), f"modelC_f24_{int(time.time())}")
+RESULTS_DIR = str(_cfg.RESULTS_DIR)
 NODAL_DIR = os.path.join(RESULTS_DIR, "modelC_fine24_nodal")
 OUT_CSV = os.path.join(RESULTS_DIR, "20_modelC_fine24_dataset.csv")
 os.makedirs(ANSYS_TEMP, exist_ok=True)

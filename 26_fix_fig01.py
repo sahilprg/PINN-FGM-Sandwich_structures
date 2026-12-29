@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import numpy as np
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
@@ -12,7 +13,7 @@ plt.rcParams.update({
     "savefig.dpi": 250,
 })
 
-FIG_DIR = r"D:\PINN_Project\paper_figures"
+FIG_DIR = str(_cfg.FIG_DIR)
 
 fig = plt.figure(figsize=(10.8, 3.8))
 gs = fig.add_gridspec(1, 3, width_ratios=[1.05, 1.15, 1.35], wspace=0.22)

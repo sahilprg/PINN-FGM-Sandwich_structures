@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import time
 import math
 import numpy as np
@@ -15,8 +16,8 @@ SEED = 42
 np.random.seed(SEED)
 torch.manual_seed(SEED)
 
-RESULTS_DIR = r"D:\PINN_Project\results"
-ANSYS_TEMP = os.path.join(r"D:\PINN_Project\ansys_temp", f"opt_verify_{int(time.time())}")
+RESULTS_DIR = str(_cfg.RESULTS_DIR)
+ANSYS_TEMP = os.path.join(str(_cfg.WORK_DIR), f"opt_verify_{int(time.time())}")
 os.makedirs(ANSYS_TEMP, exist_ok=True)
 
 B2_CSV = os.path.join(RESULTS_DIR, "10_modelB2_360_dataset.csv")

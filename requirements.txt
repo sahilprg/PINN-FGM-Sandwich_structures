@@ -1,4 +1,6 @@
-# Pinned environment (Python 3.12.2)
+# Pinned Python & Solver Environment
+# Python: 3.12.2 (Windows x64)
+# FE Solver: ANSYS Mechanical APDL 2024 R1 (v24.1) via PyMAPDL
 numpy==2.5.5
 scipy==1.18.1
 pandas==3.1.1

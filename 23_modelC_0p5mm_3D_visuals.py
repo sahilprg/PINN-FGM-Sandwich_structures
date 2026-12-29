@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import glob
 import time
 import math
@@ -6,8 +7,8 @@ import shutil
 import numpy as np
 from ansys.mapdl.core import launch_mapdl
 
-ANSYS_TEMP = os.path.join(r"D:\PINN_Project\ansys_temp", f"modelC_0p5_{int(time.time())}")
-VIS_DIR = r"D:\PINN_Project\results\ansys_visuals_modelC_0p5mm"
+ANSYS_TEMP = os.path.join(str(_cfg.WORK_DIR), f"modelC_0p5_{int(time.time())}")
+VIS_DIR = os.path.join(str(_cfg.RESULTS_DIR), "ansys_visuals_modelC_0p5mm")
 os.makedirs(ANSYS_TEMP, exist_ok=True)
 os.makedirs(VIS_DIR, exist_ok=True)
 

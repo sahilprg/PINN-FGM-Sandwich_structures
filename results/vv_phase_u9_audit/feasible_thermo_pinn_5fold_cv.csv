@@ -1,0 +1,5 @@
+Target,ANN_5Fold_MAPE_pct,ThermoPINN_5Fold_MAPE_pct,ThermoPINN_Bias_pct,ThermoPINN_R2
+f1_T_Hz,1.9,0.81,-0.04,0.9982
+Al_th_eqv_MPa,2.78,3.47,-0.87,0.9921
+Cer_th_comp_MPa,4.04,3.59,0.92,0.9892
+dT_cr_K,3.01,1.07,-0.15,0.998

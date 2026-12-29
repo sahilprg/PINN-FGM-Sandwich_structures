@@ -1,9 +1,10 @@
 import os
+import config as _cfg
 import time
 import shutil
 from ansys.mapdl.core import launch_mapdl
 
-BASE = r"D:\PINN_Project"
+BASE = str(_cfg.BASE_DIR)
 DB_PATH = os.path.join(BASE, r"results\ansys_visuals_modelC_asym\sandwich_modelC_asym_fine24.db")
 ANSYS_TEMP = os.path.join(BASE, "ansys_temp", f"audit_layers_{int(time.time())}")
 os.makedirs(ANSYS_TEMP, exist_ok=True)

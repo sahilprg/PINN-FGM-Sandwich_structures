@@ -1,4 +1,5 @@
 import os
+import config as _cfg
 import time
 import math
 import numpy as np
@@ -7,8 +8,8 @@ from scipy.stats import qmc
 from ansys.mapdl.core import launch_mapdl
 
 # Unique scratch folder on D: drive
-ANSYS_TEMP = os.path.join(r"D:\PINN_Project\ansys_temp", f"modelB1_600_{int(time.time())}")
-RESULTS_DIR = r"D:\PINN_Project\results"
+ANSYS_TEMP = os.path.join(str(_cfg.WORK_DIR), f"modelB1_600_{int(time.time())}")
+RESULTS_DIR = str(_cfg.RESULTS_DIR)
 NODAL_DIR = os.path.join(RESULTS_DIR, "modelB1_nodal_fields")
 OUT_CSV = os.path.join(RESULTS_DIR, "08_modelB1_600_dataset.csv")
 os.makedirs(ANSYS_TEMP, exist_ok=True)
