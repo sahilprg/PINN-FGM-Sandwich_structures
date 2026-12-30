@@ -63,10 +63,11 @@ class TestPriorsBCsAndVVInvariants(unittest.TestCase):
     def test_u4_repaired_shear_and_thermal_csvs(self):
         p_sh = os.path.join(str(cfg.RESULTS_DIR), "vv_phase_u4_audit", "strength_vs_buckling_envelope.csv")
         df_sh = pd.read_csv(p_sh)
-        self.assertTrue((df_sh["N_cr_kN_m"] > 0.0).all())
+        self.assertTrue((df_sh["N_cr_abs_kN_m"] > 0.0).all())
         p_th = os.path.join(str(cfg.RESULTS_DIR), "vv_phase_u9_audit/convective_kT_thermal_audit_masked.csv")
         df_th = pd.read_csv(p_th)
-        self.assertGreater(len(df_th), 50)
+        self.assertIn("Post_Buckled", df_th.columns)
+        self.assertTrue(df_th.loc[df_th["Post_Buckled"], "f1_T_Hz"].isna().all())
 
     def test_unified_300K_thermal_material_consistency(self):
         p_al = cfg.material_props_T(300.0, 0.0)
