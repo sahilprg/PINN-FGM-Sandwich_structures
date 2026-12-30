@@ -436,7 +436,7 @@ if __name__ == "__main__":
     import json
     with open(os.path.join(OUT_DIR, "ceramic_s1_10boot_meta.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump({
-            "in_dim": int(X.shape[1]), "target": "Top_Al2O3_s1_clean_MPa", "n_members": 10,
+            "in_dim": int(s1_weights["m0.net.0.weight"].shape[1]), "target": "Top_Al2O3_s1_clean_MPa", "n_members": 10,
             "q_conf_finite_higher": s1_sum["q_conf_finite_higher"],
             "n_cal": s1_sum["n_cal"], "cv_mape_pct": s1_sum["PINN_MAPE_pct"],
             "members": s1_meta,

@@ -760,7 +760,7 @@ def run_self_test(engine=None):
     print("=== ASME V&V 10 SIMULATION-BASED STRUCTURAL DESIGN EMULATOR SELF-TEST ===")
     if engine is None:
         engine = ModelCDigitalTwinEngine()
-    print(f"  Loaded SHA-256 verified weights_only=True bundles (10-boot AL + Feasible Thermo + 3 ODE-PINNs) in {engine.load_time_s:.2f} s")
+    print(f"  Loaded SHA-256 verified weights_only=True bundles (10-boot AL + Ceramic s1 + Feasible Thermo + 3 ODE-PINNs) in {engine.load_time_s:.2f} s")
 
     # 1. Verified interior baseline at dT=35 K (SF >= 1.5 window)
     r_base = engine.predict({"a_mm": 100, "b_mm": 100, "h_mm": 5.0, "core_frac": 0.60, "n_grad": 2.0,

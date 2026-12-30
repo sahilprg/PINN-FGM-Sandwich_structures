@@ -188,5 +188,25 @@ class TestPriorsBCsAndVVInvariants(unittest.TestCase):
         self.assertEqual(r_inf["status"], "INFEASIBLE_CANDIDATE")
 
 
+    def test_u14_cross_file_numeric_and_manifest_consistency(self):
+        import json
+        manifest = ec.verify_manifest(ec.SAFE_BUNDLE_DIR)
+        disk_files = sorted(f for f in os.listdir(ec.SAFE_BUNDLE_DIR) if f != "manifest.sha256.json")
+        self.assertEqual(sorted(manifest["files"].keys()), disk_files)
+        u14_meta_bytes = (cfg.RESULTS_DIR / "vv_phase_u14_audit" / "ceramic_s1_10boot_meta.json").read_bytes()
+        sb_meta_bytes = (ec.SAFE_BUNDLE_DIR / "ceramic_s1_10boot_meta.json").read_bytes()
+        self.assertGreater(len(u14_meta_bytes), 500)
+        self.assertEqual(u14_meta_bytes, sb_meta_bytes)
+        s1_meta = json.loads(sb_meta_bytes.decode("utf-8"))
+        df_s1 = pd.read_csv(os.path.join(str(cfg.RESULTS_DIR), "vv_phase_u14_audit", "ceramic_s1_cv_and_finite_conformal.csv")).iloc[0]
+        self.assertAlmostEqual(float(s1_meta["q_conf_finite_higher"]), float(df_s1["q_conf_finite_higher"]), places=4)
+        self.assertEqual(int(s1_meta["in_dim"]), 17)
+        with open(os.path.join(str(cfg.BASE_DIR), "main.tex"), encoding="utf-8") as fh:
+            tex = fh.read()
+        self.assertIn(f"{float(df_s1['PINN_R2']):.4f}", tex)
+        self.assertIn(f"{float(df_s1['q_conf_finite_higher']):.4f}", tex)
+        self.assertIn(f"{float(df_s1['ANN_MAPE_pct']):.2f}", tex)
+
+
 if __name__ == "__main__":
     unittest.main()
