@@ -8,7 +8,8 @@ import matplotlib.pyplot as plt
 from importlib.machinery import SourceFileLoader
 from ansys.mapdl.core import launch_mapdl
 
-BASE_DIR = r"D:\PINN_Project"
+import config as _cfg
+BASE_DIR = str(_cfg.BASE_DIR)
 m37 = SourceFileLoader("m37", os.path.join(BASE_DIR, "37_solid186_3d_audit_modelC.py")).load_module()
 
 WORK_DIR = os.path.join(BASE_DIR, "ansys_temp", f"modelC_3d_vis_{int(time.time())}")

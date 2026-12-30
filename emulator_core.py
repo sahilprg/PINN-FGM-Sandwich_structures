@@ -340,7 +340,18 @@ def check_validity_gate(req: dict) -> dict:
     if not (vd["h_conv_Wm2K"][0] <= h_conv <= vd["h_conv_Wm2K"][1]):
         violations.append(f"h_conv={h_conv:.0f} outside verified [{vd['h_conv_Wm2K'][0]}, {vd['h_conv_Wm2K'][1]}] W/m2K")
 
-    return {"accepted": len(violations) == 0, "violations": violations, "cautions": cautions, "a_over_h": round(ah, 2), "d_over_min_ab": round(dr, 3), "aspect_ratio": round(ar, 2)}
+    m_info = {"d_mahal": None, "thr_975": None, "thr_990": None}
+    if bc in BC_LIST and a_mm > 0 and b_mm > 0 and h_mm > 0 and 0.0 <= cf <= 1.0 and n_g >= 0.0 and d_mm >= 0.0:
+        try:
+            m_info = compute_mahalanobis_distance({"a_mm": a_mm, "b_mm": b_mm, "h_mm": h_mm, "core_frac": cf, "n_grad": n_g, "d_hole_mm": d_mm, "BC": bc, "Load_N": max(load_N, 1.0)})
+            if m_info["d_mahal"] is not None:
+                if m_info["d_mahal"] > m_info["thr_990"]:
+                    violations.append(f"Joint Mahalanobis d_M={m_info['d_mahal']:.2f} > 99% ID threshold ({m_info['thr_990']:.2f})")
+                elif m_info["d_mahal"] > m_info["thr_975"]:
+                    cautions.append(f"Joint Mahalanobis d_M={m_info['d_mahal']:.2f} in 97.5-99% manifold tail")
+        except Exception:
+            pass
+    return {"accepted": len(violations) == 0, "violations": violations, "cautions": cautions, "a_over_h": round(ah, 2), "d_over_min_ab": round(dr, 3), "aspect_ratio": round(ar, 2), "d_mahal": m_info["d_mahal"]}
 
 
 def compute_two_mode_frf(f1_Hz: float, zeta: float, f_grid: np.ndarray, alpha6: float = 0.02616, ratio_f6: float = 5.1022):
@@ -356,3 +367,110 @@ def compute_two_mode_frf(f1_Hz: float, zeta: float, f_grid: np.ndarray, alpha6: 
     H1 = alpha1 / ((1.0 - r1 ** 2) + 1j * (2.0 * zeta * r1))
     H6 = alpha6 / ((1.0 - r6 ** 2) + 1j * (2.0 * zeta * r6))
     return np.abs(H1 + H6)
+
+
+def compute_section_general(layers):
+    """PyMAPDL-free exact ABD, z0, D_eff, S_voigt, S_exact, m_bar for arbitrary 5-tuple layers."""
+    A = B = D = G_int = m_bar = 0.0
+    for zb, zt, Ei, nui, ri in layers:
+        Qi = Ei / (1.0 - nui ** 2)
+        Gi = Ei / (2.0 * (1.0 + nui))
+        dz = zt - zb
+        A += Qi * dz
+        B += Qi * 0.5 * (zt ** 2 - zb ** 2)
+        D += Qi * (1.0 / 3.0) * (zt ** 3 - zb ** 3)
+        G_int += Gi * dz
+        m_bar += ri * dz
+    z0 = B / A
+    D_eff = D - (B ** 2) / A
+    S_voigt = (5.0 / 6.0) * G_int
+    U_sh = cum = 0.0
+    xig, wg = np.polynomial.legendre.leggauss(4)
+    for zb, zt, Ei, nui, _ in layers:
+        Qi = Ei / (1.0 - nui ** 2)
+        Gi = Ei / (2.0 * (1.0 + nui))
+        for xg, wv in zip(xig, wg):
+            z = 0.5 * (zb + zt) + 0.5 * (zt - zb) * xg
+            Fz = cum + Qi * (0.5 * (z ** 2 - zb ** 2) - z0 * (z - zb))
+            U_sh += (0.5 * (zt - zb) * wv) * (Fz ** 2) / Gi
+        cum += Qi * (0.5 * (zt ** 2 - zb ** 2) - z0 * (zt - zb))
+    S_exact = (D_eff ** 2) / max(U_sh, 1e-30)
+    return A, B, D, z0, D_eff, S_voigt, S_exact, m_bar
+
+
+def bc_mindlin_priors(a_m, b_m, h_m, d_m, bc, load_N, D_eff, S_use, m_bar, z0, E_top, nu_top, E_bot, nu_bot):
+    """PyMAPDL-free analytical Mindlin plate priors for all 6 BCs."""
+    area_net = max(a_m * b_m - math.pi * ((0.5 * d_m) ** 2), 1e-6)
+    p0 = load_N / area_net
+    if bc == "SSSS":
+        lam = (math.pi / a_m) ** 2 + (math.pi / b_m) ** 2
+        w_bend = (16.0 * p0 / (math.pi ** 2)) / (D_eff * (lam ** 2)) / 1.0242
+        m_char = 0.048 * p0 * (min(a_m, b_m) ** 2)
+    elif bc == "CCCC":
+        lam = 0.967 * (4.0 * math.pi ** 2 / 3.0) * math.sqrt(
+            3.0 / (a_m ** 4) + 3.0 / (b_m ** 4) + 2.0 / ((a_m ** 2) * (b_m ** 2))
+        )
+        w_bend = 1.6386 * p0 / (D_eff * (lam ** 2))
+        m_char = 0.051 * p0 * (min(a_m, b_m) ** 2)
+    elif bc == "SCSC":
+        lam = math.sqrt((math.pi / a_m) ** 4 + (4.73004 / b_m) ** 4 + 2.0 * ((math.pi / a_m) ** 2) * (12.3026 / (b_m ** 2)))
+        w_bend = 1.6116 * p0 / (D_eff * (lam ** 2))
+        m_char = 0.050 * p0 * (min(a_m, b_m) ** 2)
+    elif bc == "CSCS":
+        lam = math.sqrt((4.73004 / a_m) ** 4 + (math.pi / b_m) ** 4 + 2.0 * (12.3026 / (a_m ** 2)) * ((math.pi / b_m) ** 2))
+        w_bend = 1.6116 * p0 / (D_eff * (lam ** 2))
+        m_char = 0.050 * p0 * (min(a_m, b_m) ** 2)
+    elif bc == "CFCF":
+        lam = (4.73004 / a_m) ** 2
+        w_bend = (p0 * (a_m ** 4)) / (384.0 * D_eff)
+        m_char = (p0 * (a_m ** 2)) / 12.0
+    elif bc == "CFFF":
+        lam = (1.87510 / a_m) ** 2
+        w_bend = (p0 * (a_m ** 4)) / (8.0 * D_eff)
+        m_char = (p0 * (a_m ** 2)) / 2.0
+    else:
+        raise ValueError(bc)
+    shear_fac = 1.0 + D_eff * lam / S_use
+    f1_pr = (1.0 / (2.0 * math.pi)) * math.sqrt((D_eff * (lam ** 2) / m_bar) / shear_fac)
+    w_pr_mm = (w_bend * shear_fac) * 1e3
+    z_top = max(0.5 * h_m - z0, 1e-6)
+    z_bot = max(0.5 * h_m + z0, 1e-6)
+    s_top_pr = (E_top / (1.0 - nu_top ** 2)) * z_top * (m_char / D_eff) / 1e6
+    s_bot_pr = (E_bot / (1.0 - nu_bot ** 2)) * z_bot * (m_char / D_eff) / 1e6
+    eps_pr = (s_bot_pr * 1e6) / E_bot
+    return f1_pr, w_pr_mm, s_top_pr, s_bot_pr, eps_pr, math.log((E_top * z_top) / (E_bot * z_bot))
+
+
+def nadeau_bengio_ttest(e_ann, e_pinn, n_test_over_train=0.25):
+    """Nadeau & Bengio (2003) variance-corrected paired t-test for repeated k-fold CV."""
+    from scipy import stats
+    d = np.asarray(e_ann, dtype=np.float64) - np.asarray(e_pinn, dtype=np.float64)
+    n = len(d)
+    mu = float(np.mean(d))
+    var = float(np.var(d, ddof=1))
+    se_nb = math.sqrt((1.0 / n + n_test_over_train) * max(var, 1e-30))
+    se_nv = math.sqrt((1.0 / n) * max(var, 1e-30))
+    t_nb = mu / se_nb
+    t_nv = mu / se_nv
+    p_nb = float(2.0 * stats.t.sf(abs(t_nb), df=n - 1))
+    p_nv = float(2.0 * stats.t.sf(abs(t_nv), df=n - 1))
+    return mu, t_nb, p_nb, t_nv, p_nv
+
+
+_MAHAL_CACHE = None
+
+def compute_mahalanobis_distance(req: dict) -> dict:
+    """Compute joint 11-feature Mahalanobis distance against Model C training manifold."""
+    global _MAHAL_CACHE
+    if _MAHAL_CACHE is None:
+        mpath = SAFE_BUNDLE_DIR / "mech_al_10boot_meta.json"
+        with open(mpath, "r", encoding="utf-8") as fh:
+            mm = json.load(fh)
+        _MAHAL_CACHE = mm.get("mahalanobis_gate", None)
+    if _MAHAL_CACHE is None:
+        return {"d_mahal": None, "thr_975": None, "thr_990": None}
+    X_m, _ = build_mech_features_and_priors_modelC([req])
+    diff = X_m[0, :11].astype(np.float64) - np.asarray(_MAHAL_CACHE["mu"], dtype=np.float64)
+    cinv = np.asarray(_MAHAL_CACHE["cov_inv"], dtype=np.float64)
+    d_m = float(math.sqrt(max(float(diff @ cinv @ diff), 0.0)))
+    return {"d_mahal": round(d_m, 3), "thr_975": float(_MAHAL_CACHE["thr_975"]), "thr_990": float(_MAHAL_CACHE["thr_990"])}

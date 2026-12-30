@@ -1,0 +1,5 @@
+# Preserve raw binary bytes for SHA-256 verified inference bundles across Windows/Linux/macOS
+results/safe_bundles/* -text
+*.pt binary
+*.png binary
+*.pdf binary

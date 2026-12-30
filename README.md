@@ -61,7 +61,7 @@ python 46_digital_twin_app.py            # Launches local web Digital Twin (uses
 
 ## Script-to-Artifact Reproducibility Map
 
-All 54 numbered scripts resolve directories via `config.py` (zero hard-coded local paths). Solver environment: **Python 3.12.2** + **ANSYS Mechanical APDL 2024 R1 (v24.1)** via `ansys-mapdl-core==0.74.1`.
+All 55 numbered scripts resolve directories via `config.py` (zero hard-coded local paths). Solver environment: **Python 3.12.2** + **ANSYS Mechanical APDL 2024 R1 (v24.1)** via `ansys-mapdl-core==0.74.1`.
 
 | Scripts | Role & Status | Key Output CSVs / Bundles | Figures |
 | :--- | :--- | :--- | :--- |
@@ -77,6 +77,7 @@ All 54 numbered scripts resolve directories via `config.py` (zero hard-coded loc
 | `52` | **Phase U8:** Clean `2h`-excluded stresses for A/B1/B2, shell-valid filtered 5x5 CV, Model B2 outer-skin stress-prior fix, Nadeau--Bengio corrected t-tests, per-plate 15-plate OOD CSV & +12 large-hole active learning | `results/vv_phase_u8_audit/*.csv`, `modelC_clean_al_10boot_conformal_bundle.pt` | `fig42` |
 | `53` | **Phase U9:** Repaired pure-shear & masked post-buckling thermal CSVs, 60-plate feasible-window Thermo-PINN (`dT = 10-65 K`), admissible `a/h=80` von Karman DEM, `SF >= 1.5` inverse design & tensor-superposition ANSYS check | `results/vv_phase_u9_audit/*.csv`, `modelC_feasible_thermo_pinn_bundle.pt` | `fig43` |
 | `54`, `emulator_core.py` | **Phase U12:** Thick Model C (`a/h=7`) & B2 (`a/h=8.5`) 3D checks, live `NLGEOM,ON` audit of `w/h>0.2` cantilevers, all-22-layer core failure check, `V1-V4` taxonomy, LOCO grouped CV, 5-target OOD coverage & SHA-256 `weights_only=True` safe emulator (`16/16` unit tests) | `results/vv_phase_u12_audit/*.csv`, `results/safe_bundles/` | `fig44` |
+| `55`, `.gitattributes`, `legacy/` | **Phase U13:** True 22-layer `KEYOPT(8)=2` core thermal audit (L09-L11 core amplification + Weibull $P_f$), fresh untouched 15-plate OOD holdout, exact Pagano (1970) 3D & Goodier (1936) bending SCF, soft-core GCI, fixed `V1-V4` taxonomy (`V2=0`, `V4=4`), stress-tail forensics, MC+Sobol input UQ, joint Mahalanobis gate (`1.1%` FRR), LF-safe SHA-256 manifest, `20/20` PyMAPDL-free tests & `legacy/` archive | `results/vv_phase_u13_audit/*.csv`, `results/safe_bundles/` | `fig45` |
 
 ### Verified Validity Envelope
 - **Model C (`SHELL281` surrogate):** Valid (`|df1|, |dw| <= 2%`, `|ds_rim| <= 10%`) across `SSSS-M`, `CCCC`, `CFFF`, and `D/a <= 0.35` for `a/h >= 10`; soft-core Models A/B1 require `a/h >= 20` (or `E_core >= 1,000 MPa`).

@@ -1,0 +1,4 @@
+Pick,dT_hot_K,h_conv_Wm2K,a_mm,b_mm,h_mm,core_frac,n_grad,d_hole_mm,Mass_g,f1_LCB95_Hz,f1_T_ANSYS_Hz,w_mech_ANSYS_um,Al_coupled_MPa,Al_tensor_superpos_MPa,Al_scalar_VMsum_MPa,Tensor_vs_Coupled_pct,Scalar_vs_Coupled_pct,Cer_s1_coupled_MPa,SF_Al_Yield,SF_Cer_Tension,SF15_Verified
+SF15_P1,35.0,1000.0,95.91,108.12,5.33,0.638,0.56,15.23,181.9,3449.9,3587.2,15.85,156.91,156.91,157.0,0.0,0.05,0.0,1.753,,True
+SF15_P2,35.0,1000.0,114.94,92.43,5.68,0.668,0.66,24.27,192.1,3635.2,3804.2,13.83,151.45,151.45,152.17,-0.0,0.47,0.0,1.816,,True
+SF15_P3,35.0,1000.0,90.18,104.5,6.6,0.528,0.51,18.73,202.0,4580.6,4950.1,8.01,151.09,151.09,151.17,-0.0,0.05,0.0,1.82,,True

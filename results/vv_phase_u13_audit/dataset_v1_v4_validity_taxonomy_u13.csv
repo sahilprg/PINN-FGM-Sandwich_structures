@@ -1,0 +1,5 @@
+Model,Total,V1_Linear_Valid,V2_Nonlinear,V3_3D_Required,V4_Strength_Exceeded_Indep
+ModelA,360,279,0,81,1
+ModelB1,360,284,0,76,3
+ModelB2,360,360,0,0,0
+ModelC,360,360,0,0,0
