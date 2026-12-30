@@ -170,9 +170,11 @@ class TestPriorsBCsAndVVInvariants(unittest.TestCase):
         self.assertAlmostEqual(sec["S_eq"], sec["S_exact"], places=9)
 
     def test_u14_emulator_hardening_constraints_and_bc_refusal(self):
-        from importlib.machinery import SourceFileLoader
-        m46 = SourceFileLoader("m46_test", os.path.join(str(cfg.BASE_DIR), "46_digital_twin_app.py")).load_module()
-        eng = m46.DigitalTwinEngine()
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("m46_test", os.path.join(str(cfg.BASE_DIR), "46_digital_twin_app.py"))
+        m46 = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m46)
+        eng = m46.ModelCDigitalTwinEngine()
         r0 = eng.predict({"a_mm": 100.0, "b_mm": 100.0, "h_mm": 5.0, "core_frac": 0.60, "n_grad": 2.0, "d_hole_mm": 20.0, "BC": "SSSS", "Load_N": 1000.0, "dT_K": 35.0})
         self.assertIsNone(r0["thermo"]["w_th_um"])
         self.assertEqual(r0["safety"]["Cer_metric"], "explicit_max_principal_s1_conformal_ucb95")

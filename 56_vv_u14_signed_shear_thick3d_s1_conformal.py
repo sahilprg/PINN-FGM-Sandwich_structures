@@ -217,7 +217,7 @@ def train_s1_head_10boot_and_cv(df_c):
     - 5-fold BC-stratified CV vs Plain ANN (using finite-sample conformal order statistic)
     - 10-bootstrap ensemble exported in weights_only=True format + JSON metadata
     """
-    X, P, _, _ = m48.build_features_and_priors(df_c, "C")
+    X, P = ec.build_mech_features_and_priors_modelC(df_c.to_dict(orient="records"))
     y_s1 = df_c["Top_Al2O3_s1_clean_MPa"].values.astype(np.float32).reshape(-1, 1)
     p_s1 = np.clip(P[:, 2:3], 1e-6, None).astype(np.float32)  # outer ceramic bending stress prior
 
@@ -436,7 +436,7 @@ if __name__ == "__main__":
     import json
     with open(os.path.join(OUT_DIR, "ceramic_s1_10boot_meta.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump({
-            "in_dim": 16, "target": "Top_Al2O3_s1_clean_MPa", "n_members": 10,
+            "in_dim": int(X.shape[1]), "target": "Top_Al2O3_s1_clean_MPa", "n_members": 10,
             "q_conf_finite_higher": s1_sum["q_conf_finite_higher"],
             "n_cal": s1_sum["n_cal"], "cv_mape_pct": s1_sum["PINN_MAPE_pct"],
             "members": s1_meta,
