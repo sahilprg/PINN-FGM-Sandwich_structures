@@ -772,16 +772,16 @@ def run_self_test(engine=None):
     print(f"     Mech : f1={r_base['mech']['f1_Hz']:.1f} Hz [{r_base['mech']['f1_lcb95']:.0f}, {r_base['mech']['f1_ucb95']:.0f}] | w={r_base['mech']['w_um']:.2f} um | s1_cer_ub={r_base['mech']['s1_cer_ucb95']:.2f} MPa")
     print(f"     FRF  : 2-Mode Approx (ratio={r_base['dynamic']['higher_mode_ratio']:.3f}x -> {r_base['dynamic']['f6_Hz']:.0f} Hz) | Half-Sine DAF={r_base['dynamic']['daf_peak']:.3f}x")
     print(f"     Therm: f1(35K)={r_base['thermo']['f1_T_Hz']:.1f} Hz | dT_cr={r_base['thermo']['dT_cr_K']:.0f} K | w_th={r_base['thermo']['w_th_um']} | SF_Al(T)={r_base['safety']['SF_Al']:.2f} | SF_Cer(s1)={r_base['safety']['SF_Cer']:.1f}")
-    r_incompat = eng.predict({"a_mm": 100.0, "b_mm": 100.0, "h_mm": 5.0, "core_frac": 0.60, "n_grad": 2.0, "d_hole_mm": 20.0, "BC": "CCCC", "Load_N": 1000.0, "dT_K": 35.0})
+    r_incompat = engine.predict({"a_mm": 100.0, "b_mm": 100.0, "h_mm": 5.0, "core_frac": 0.60, "n_grad": 2.0, "d_hole_mm": 20.0, "BC": "CCCC", "Load_N": 1000.0, "dT_K": 35.0})
     assert r_incompat["safety"]["SF_Al"] is None and r_incompat["safety"]["superposition_status"] == "INCOMPATIBLE_BC_REFUSED"
     print("  [BC Compat Guard ] Refused incompatible CCCC mech + SSSS-I thermal superposition cleanly.")
-    r_bad = eng.predict({"a_mm": 100.0, "b_mm": 100.0, "h_mm": 2.0, "core_frac": 0.60, "n_grad": 2.0, "d_hole_mm": 65.0, "BC": "CCCC", "Load_N": 1000.0, "dT_K": 250.0, "zeta": 0.50})
+    r_bad = engine.predict({"a_mm": 100.0, "b_mm": 100.0, "h_mm": 2.0, "core_frac": 0.60, "n_grad": 2.0, "d_hole_mm": 65.0, "BC": "CCCC", "Load_N": 1000.0, "dT_K": 250.0, "zeta": 0.50})
     assert not r_bad["gate"]["accepted"], "Hard domain gate failed to reject OOD query!"
     print(f"  [Hard Domain Gate] Rejected unsupported input with {len(r_bad['gate']['violations'])} violations (no silent clipping).")
-    r_inv = eng.inverse_design({"target_f1_Hz": 4000.0, "d_hole_mm": 20.0, "BC": "SSSS", "a_mm": 100.0, "b_mm": 100.0, "dT_K": 35.0, "min_dT_cr_K": 150.0})
+    r_inv = engine.inverse_design({"target_f1_Hz": 4000.0, "d_hole_mm": 20.0, "BC": "SSSS", "a_mm": 100.0, "b_mm": 100.0, "dT_K": 35.0, "min_dT_cr_K": 150.0})
     assert r_inv["accepted"] and r_inv["status"] == "SCREENED_FEASIBLE", f"Feasible inverse failed: {r_inv}"
     print(f"  [SF>=1.5 Inverse ] {r_inv['status']} in {r_inv['elapsed_s']:.2f} s -> h={r_inv['h_mm']} mm, cf={r_inv['core_frac']}, n={r_inv['n_grad']} | f1={r_inv['pred_f1_Hz']} Hz | SF_Al(T)={r_inv['SF_Al']:.2f} | dTcr={r_inv['pred_dT_cr_K']:.0f} K")
-    r_inf = eng.inverse_design({"target_f1_Hz": 4000.0, "d_hole_mm": 20.0, "BC": "SSSS", "a_mm": 100.0, "b_mm": 100.0, "dT_K": 35.0, "min_dT_cr_K": 900.0})
+    r_inf = engine.inverse_design({"target_f1_Hz": 4000.0, "d_hole_mm": 20.0, "BC": "SSSS", "a_mm": 100.0, "b_mm": 100.0, "dT_K": 35.0, "min_dT_cr_K": 900.0})
     assert (not r_inf["accepted"]) and r_inf["status"] == "INFEASIBLE_CANDIDATE", f"False acceptance on impossible dT_cr: {r_inf}"
     print(f"  [Strict PostCheck] Rejected impossible min_dT_cr=900 K as {r_inf['status']} ({len(r_inf['failed_constraints'])} violation).")
     s = engine.verified_summary()
