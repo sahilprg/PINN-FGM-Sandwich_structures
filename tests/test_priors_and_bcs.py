@@ -135,5 +135,56 @@ class TestPriorsBCsAndVVInvariants(unittest.TestCase):
         self.assertTrue(dfc["SF_Cer_Tension"].isna().all() or (dfc["SF_Cer_Tension"].dropna() < 1e5).all())
 
 
+    def test_u14_signed_pure_shear_no_abs_and_sym(self):
+        df_s = pd.read_csv(os.path.join(str(cfg.RESULTS_DIR), "vv_phase_u14_audit", "pure_shear_signed_buckling_verified.csv"))
+        self.assertEqual(set(df_s["Shear_Sign"]), {"+tau", "-tau"})
+        self.assertTrue((df_s["Lam_Pos_Min"] > 0.0).all())
+        self.assertTrue((df_s["Cer_s1_at_Ncr_MPa"] > 0.0).all())
+        self.assertTrue((df_s["Cer_s3_at_Ncr_MPa"] < 0.0).all())
+        df_u4 = pd.read_csv(os.path.join(str(cfg.RESULTS_DIR), "vv_phase_u4_audit", "strength_vs_buckling_envelope.csv"))
+        self.assertTrue((df_u4["N_cr_kN_m"] > 0.0).all())
+
+    def test_u14_extra_thick3d_and_T_updated_thermobuck(self):
+        df3 = pd.read_csv(os.path.join(str(cfg.RESULTS_DIR), "vv_phase_u14_audit", "thick_modelC_extra_3d_validity.csv"))
+        self.assertEqual(len(df3), 2)
+        self.assertTrue(df3["Valid_All_Gates"].all())
+        dft = pd.read_csv(os.path.join(str(cfg.RESULTS_DIR), "vv_phase_u14_audit", "incremental_T_updated_thermal_buckling.csv"))
+        shift = abs(float(dft.iloc[-1]["Implied_dT_cr_K"]) - float(dft.iloc[0]["Implied_dT_cr_K"])) / float(dft.iloc[0]["Implied_dT_cr_K"])
+        self.assertLess(shift, 0.02)
+
+    def test_u14_ceramic_s1_bundle_and_true_falsesafe(self):
+        manifest = ec.verify_manifest(ec.SAFE_BUNDLE_DIR)
+        self.assertIn("ceramic_s1_10boot_weights.pt", manifest["files"])
+        self.assertIn("ceramic_s1_10boot_meta.json", manifest["files"])
+        dffs = pd.read_csv(os.path.join(str(cfg.RESULTS_DIR), "vv_phase_u14_audit", "true_failure_classification_falsesafe.csv"))
+        sub = dffs[dffs["Task"].isin(["Thermal_SF15_With_P95_Margin", "Ceramic_s1_gt30MPa_FiniteConformal_UCB95"])]
+        self.assertTrue((sub["False_Safe_Count"] == 0).all())
+
+    def test_u14_config_smooth_allowables_neg_dT_and_Seq(self):
+        a84 = cfg.local_constituent_allowables(0.84, 330.0)["vm_allow_MPa"]
+        a86 = cfg.local_constituent_allowables(0.86, 330.0)["vm_allow_MPa"]
+        self.assertLess(abs(a86 - a84), 5.0)
+        with self.assertRaises(ValueError):
+            cfg.material_props_T(250.0, 0.0)
+        sec = cfg.compute_layered_section(cfg.build_modelC_layers(0.005, 0.60, 2.0))
+        self.assertAlmostEqual(sec["S_eq"], sec["S_exact"], places=9)
+
+    def test_u14_emulator_hardening_constraints_and_bc_refusal(self):
+        from importlib.machinery import SourceFileLoader
+        m46 = SourceFileLoader("m46_test", os.path.join(str(cfg.BASE_DIR), "46_digital_twin_app.py")).load_module()
+        eng = m46.DigitalTwinEngine()
+        r0 = eng.predict({"a_mm": 100.0, "b_mm": 100.0, "h_mm": 5.0, "core_frac": 0.60, "n_grad": 2.0, "d_hole_mm": 20.0, "BC": "SSSS", "Load_N": 1000.0, "dT_K": 35.0})
+        self.assertIsNone(r0["thermo"]["w_th_um"])
+        self.assertEqual(r0["safety"]["Cer_metric"], "explicit_max_principal_s1_conformal_ucb95")
+        r_cc = eng.predict({"a_mm": 100.0, "b_mm": 100.0, "h_mm": 5.0, "core_frac": 0.60, "n_grad": 2.0, "d_hole_mm": 20.0, "BC": "CCCC", "Load_N": 1000.0, "dT_K": 35.0})
+        self.assertIsNone(r_cc["safety"]["SF_Al"])
+        self.assertEqual(r_cc["safety"]["superposition_status"], "INCOMPATIBLE_BC_REFUSED")
+        g_z = ec.check_validity_gate({"a_mm": 100.0, "b_mm": 100.0, "h_mm": 5.0, "core_frac": 0.60, "n_grad": 2.0, "d_hole_mm": 20.0, "BC": "SSSS", "zeta": 0.50})
+        self.assertFalse(g_z["accepted"])
+        r_inf = eng.inverse_design({"target_f1_Hz": 4000.0, "d_hole_mm": 20.0, "BC": "SSSS", "a_mm": 100.0, "b_mm": 100.0, "dT_K": 35.0, "min_dT_cr_K": 900.0})
+        self.assertFalse(r_inf["accepted"])
+        self.assertEqual(r_inf["status"], "INFEASIBLE_CANDIDATE")
+
+
 if __name__ == "__main__":
     unittest.main()
