@@ -195,6 +195,21 @@ def _bc_mindlin_priors_modelC(a_m, b_m, h_m, d_m, bc, load_N, D_eff, S_use, m_ba
     return [f1_pr, w_pr_mm, s_top_pr, s_bot_pr, eps_pr]
 
 
+def make_s1_net(in_dim: int = 16) -> nn.Module:
+    """Explicit ceramic maximum principal tensile stress (sigma_1) residual head."""
+    class _S1Net(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.net = nn.Sequential(
+                nn.Linear(in_dim, 64), nn.SiLU(),
+                nn.Linear(64, 64), nn.SiLU(),
+                nn.Linear(64, 1),
+            )
+        def forward(self, x):
+            return self.net(x)
+    return _S1Net()
+
+
 def build_mech_features_and_priors_modelC(rows):
     """Exact match to m48.build_features_and_priors(..., 'C') without ANSYS imports."""
     X_l, P_l = [], []
@@ -324,21 +339,33 @@ def check_validity_gate(req: dict) -> dict:
     if ah < 7.0:
         violations.append(f"min(a,b)/h={ah:.2f} < 7.0 (below 3D SOLID186 audited thick limit)")
     elif ah < vd["min_ab_over_h"]:
-        cautions.append(f"Thick plate min(a,b)/h={ah:.2f} in [7.0, 10.0): verified on Model C baseline, monitor 3D shear")
+        cautions.append(f"Thick plate min(a,b)/h={ah:.2f} in [7.0, 10.0): verified at 4 Model C 3D points (not full envelope)")
     if ar > vd["aspect_ratio_max"]:
         violations.append(f"aspect_ratio={ar:.2f} > {vd['aspect_ratio_max']} (OOD aspect ratio)")
     if d_mm < 0.0 or dr > vd["d_over_min_ab_al"][1]:
         violations.append(f"D/min(a,b)={dr:.3f} outside verified [0.00, {vd['d_over_min_ab_al'][1]}]")
     elif dr > vd["d_over_min_ab"][1]:
         cautions.append(f"Large hole D/min(a,b)={dr:.3f} in (0.40, 0.60]: covered by +12 active-learning extension")
+    if d_mm < 1e-6:
+        cautions.append("Intact plate (D=0): stress-tail error is higher across D=0 to perforated transition")
     if load_N <= 0.0 or load_N > vd["load_N_max"]:
         violations.append(f"Load_N={load_N:.1f} outside linear elastic screening range (0, {vd['load_N_max']}] N")
+    elif abs(load_N - vd["load_N_train"]) > 1.0:
+        cautions.append(f"Load_N={load_N:.0f} N scales linearly from 1000 N primary training load (check geometric/material linearity)")
     if dT_K < 0.0 or dT_K > 65.0:
         violations.append(f"dT_K={dT_K:.1f} K outside feasible convective Thermo-PINN window [0, 65] K")
     elif dT_K > vd["dT_hot_sf15_K"]:
-        cautions.append(f"dT_K={dT_K:.1f} K exceeds SF>=1.5 ceiling (35 K); Al utilization approaches yield at 50 K")
+        cautions.append(f"dT_K={dT_K:.1f} K exceeds bottom-Al SF>=1.5 ceiling (35 K); graded core compressive yield occurs lower")
     if not (vd["h_conv_Wm2K"][0] <= h_conv <= vd["h_conv_Wm2K"][1]):
         violations.append(f"h_conv={h_conv:.0f} outside verified [{vd['h_conv_Wm2K'][0]}, {vd['h_conv_Wm2K'][1]}] W/m2K")
+    if "zeta" in req:
+        z_in = float(req["zeta"])
+        if not (vd["zeta"][0] <= z_in <= vd["zeta"][1]):
+            violations.append(f"zeta={z_in:.4f} outside verified [{vd['zeta'][0]}, {vd['zeta'][1]}] (no silent clipping)")
+    if "td_ratio" in req:
+        td_in = float(req["td_ratio"])
+        if not (vd["td_ratio"][0] <= td_in <= vd["td_ratio"][1]):
+            violations.append(f"td_ratio={td_in:.3f} outside verified [{vd['td_ratio'][0]}, {vd['td_ratio'][1]}] (no silent clipping)")
 
     m_info = {"d_mahal": None, "thr_975": None, "thr_990": None}
     if bc in BC_LIST and a_mm > 0 and b_mm > 0 and h_mm > 0 and 0.0 <= cf <= 1.0 and n_g >= 0.0 and d_mm >= 0.0:
@@ -354,16 +381,45 @@ def check_validity_gate(req: dict) -> dict:
     return {"accepted": len(violations) == 0, "violations": violations, "cautions": cautions, "a_over_h": round(ah, 2), "d_over_min_ab": round(dr, 3), "aspect_ratio": round(ar, 2), "d_mahal": m_info["d_mahal"]}
 
 
-def compute_two_mode_frf(f1_Hz: float, zeta: float, f_grid: np.ndarray, alpha6: float = 0.02616, ratio_f6: float = 5.1022):
+def estimate_higher_mode_ratio(a_mm: float = 100.0, b_mm: float = 100.0, bc: str = "SSSS") -> float:
     """
-    Complex 2-mode modal-superposition FRF |H(f)| including Mode 1 and symmetric Mode 6
-    (calibrated to 0.5 mm Model C ANSYS: f1=3143.12 Hz, f6=16036.8 Hz, w_pk6=18.46 um at zeta=1%).
+    Analytical plate-theory estimate of the lowest doubly-symmetric higher mode frequency ratio
+    f_sym2 / f1 as a function of aspect ratio (a/b) and boundary condition (replaces frozen 5.1022).
+    """
+    ar = max(float(a_mm) / max(float(b_mm), 1e-6), float(b_mm) / max(float(a_mm), 1e-6))
+    if bc == "SSSS":
+        # Lowest doubly-symmetric higher mode is (3,1) along the longer span: ((3/ar)^2 + 1) / ((1/ar)^2 + 1)
+        r_clpt = ((3.0 / ar) ** 2 + 1.0) / ((1.0 / ar) ** 2 + 1.0)
+        # Calibrated shear/hole correction factor (5.1022 / 5.0 = 1.02044 on square 0.5 mm baseline)
+        return float(max(2.2, r_clpt * 1.02044))
+    if bc == "CCCC":
+        # Clamped beam eigenvalues beta1=4.730, beta3=10.996 -> ratio along longer span
+        r_clpt = math.sqrt((10.9956 / ar) ** 4 + 4.73004 ** 4 + 2.0 * ((10.9956 / ar) ** 2) * (4.73004 ** 2)) / math.sqrt((4.73004 / ar) ** 4 + 4.73004 ** 4 + 2.0 * ((4.73004 / ar) ** 2) * (4.73004 ** 2))
+        return float(max(2.2, r_clpt))
+    if bc == "CFFF":
+        # Cantilever 2nd bending mode (beta2/beta1)^2 = (4.6941/1.8751)^2 = 6.267
+        return 6.267
+    if bc == "CFCF":
+        # Clamped-clamped 3rd symmetric mode (10.9956/4.73004)^2 = 5.404
+        return 5.404
+    # Mixed SCSC / CSCS: geometric mean of SSSS and CCCC scaling
+    r_ss = ((3.0 / ar) ** 2 + 1.0) / ((1.0 / ar) ** 2 + 1.0)
+    return float(max(2.2, 0.96 * r_ss))
+
+
+def compute_two_mode_frf(f1_Hz: float, zeta: float, f_grid: np.ndarray, alpha6: float = 0.02616,
+                         ratio_f6: float = None, a_mm: float = 100.0, b_mm: float = 100.0, bc: str = "SSSS"):
+    """
+    Approximate 2-mode modal-superposition FRF |H(f)| combining fundamental Mode 1 and the lowest
+    doubly-symmetric higher mode (aspect-ratio and BC-aware frequency ratio; modal participation
+    alpha6 calibrated to uniform-load baseline).
     """
     f1 = max(float(f1_Hz), 1.0)
-    f6 = ratio_f6 * f1
+    rf = float(ratio_f6) if ratio_f6 is not None else estimate_higher_mode_ratio(a_mm, b_mm, bc)
+    f_hi = rf * f1
     alpha1 = 1.0 - alpha6
     r1 = f_grid / f1
-    r6 = f_grid / f6
+    r6 = f_grid / f_hi
     H1 = alpha1 / ((1.0 - r1 ** 2) + 1j * (2.0 * zeta * r1))
     H6 = alpha6 / ((1.0 - r6 ** 2) + 1j * (2.0 * zeta * r6))
     return np.abs(H1 + H6)

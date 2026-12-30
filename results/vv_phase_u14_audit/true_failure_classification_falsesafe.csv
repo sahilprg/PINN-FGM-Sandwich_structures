@@ -1,0 +1,5 @@
+Task,N_total,N_true_unsafe,False_Safe_Count,False_Safe_Rate_pct
+Thermal_SF15_Raw_Mean,60,34,2,5.88
+Thermal_SF15_With_P95_Margin,60,34,0,0.0
+Ceramic_s1_gt30MPa_Mean,60,5,1,20.0
+Ceramic_s1_gt30MPa_FiniteConformal_UCB95,60,5,0,0.0

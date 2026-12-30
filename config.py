@@ -38,19 +38,22 @@ MATERIAL_LIMITS = {
 
 # Verified Model C operational envelope (enforced as hard gates in emulator/inverse API)
 VERIFIED_DOMAIN_MODELC = {
-    "a_mm": (70.0, 200.0),
-    "b_mm": (70.0, 200.0),
-    "h_mm": (3.0, 9.0),
-    "core_frac": (0.15, 0.80),
-    "n_grad": (0.2, 10.0),
-    "d_over_min_ab": (0.06, 0.40),       # Extended to 0.60 with +12 AL bundle; <=0.40 strict ID
-    "d_over_min_ab_al": (0.06, 0.60),
-    "min_ab_over_h": 10.0,               # Strictly verified against 3D SOLID186 <=2% (tested down to 7.0)
+    "a_mm": (100.0, 180.0),              # Observed Model C training support (100.05..179.99 mm)
+    "b_mm": (80.0, 160.0),               # Observed Model C training support (80.12..159.85 mm)
+    "h_mm": (4.0, 12.0),                 # Observed Model C training support (4.01..12.00 mm)
+    "core_frac": (0.0, 0.80),            # Observed discrete training support (0.0..0.80; continuous interpolation screened)
+    "n_grad": (0.0, 10.0),               # Practical design range inside observed [0.0, 98.6]
+    "d_over_min_ab": (0.00, 0.40),       # Strict ID range (note: D=0 intact plates carry higher stress-tail error)
+    "d_over_min_ab_al": (0.00, 0.60),    # Extended to 0.60 via +12 large-hole AL bundle
+    "min_ab_over_h": 10.0,               # Verified against 3D SOLID186 <=2% (4 thick points audited at a/h=7.0)
     "aspect_ratio_max": 2.2,
-    "load_N_max": 5000.0,                # Linear elastic static screening envelope
-    "dT_hot_elastic_K": 50.0,            # Immovable SSSS-I elastic ceiling
-    "dT_hot_sf15_K": 35.0,               # Immovable SSSS-I SF >= 1.5 ceiling
+    "load_N_train": 1000.0,              # Primary training load (linear elastic scaling flagged above/below 1000 N)
+    "load_N_max": 2500.0,                # Linear elastic static screening ceiling
+    "dT_hot_elastic_K": 50.0,            # Immovable SSSS-I bottom-Al elastic ceiling
+    "dT_hot_sf15_K": 35.0,               # Immovable SSSS-I bottom-Al SF >= 1.5 ceiling (core compressive yield lower)
     "h_conv_Wm2K": (200.0, 5000.0),
+    "zeta": (0.005, 0.08),               # Verified dynamic damping ratio range (no silent clipping)
+    "td_ratio": (0.25, 2.0),             # Verified pulse duration ratio td/T1 range (no silent clipping)
 }
 
 # Explicit DOF-level boundary condition specifications (critical for asymmetric B != 0 plates)
@@ -78,6 +81,8 @@ def material_props_T(T_K: float, vc: float, homogenization: str = "voigt"):
     Returns dict with E_Pa, nu, alpha_inst_1_K, alpha_secant_1_K, eps_th, k_WmK, rho_kgm3, yield_Al_MPa.
     """
     vc = float(np.clip(vc, 0.0, 1.0))
+    if float(T_K) < T_REF_K - 1e-6:
+        raise ValueError(f"material_props_T is valid only for T_K >= {T_REF_K} K (got {T_K} K; cooling below T_ref is not modeled).")
     dT = max(0.0, float(T_K) - T_REF_K)
     E_al = MATERIAL_LIMITS["Al_E_Pa"] * max(0.55, 1.0 - 4.5e-4 * dT)
     E_ce = MATERIAL_LIMITS["Al2O3_E_Pa"] * max(0.85, 1.0 - 1.1e-4 * dT)
@@ -125,11 +130,18 @@ def local_constituent_allowables(vc: float, T_K: float = 300.0):
     """
     vc = float(np.clip(vc, 0.0, 1.0))
     sy_al = MATERIAL_LIMITS["Al_yield_MPa"] * max(0.35, 1.0 - 6.0e-4 * max(0.0, T_K - T_REF_K))
-    # Rule-of-mixtures compressive/ductile envelope + conservative tensile ceiling
-    sig_vm_allow = sy_al * (1.0 - vc) + MATERIAL_LIMITS["Al2O3_comp_MPa"] * vc if vc > 0.85 else (sy_al + (MATERIAL_LIMITS["Al2O3_tensile_MPa"] - sy_al) * vc)
+    # Smooth dual-bound allowables (no discontinuous jump at vc=0.85):
+    # - al_matrix_yield_MPa: conservative pure-Al-matrix compressive/ductile yield bound
+    # - tens_allow_MPa: smooth tensile transition (sy_al -> Al2O3 300 MPa mean)
+    # - comp_allow_MPa: rule-of-mixtures compressive envelope (sy_al -> Al2O3 2200 MPa)
     sig_t_allow = sy_al * (1.0 - vc) + MATERIAL_LIMITS["Al2O3_tensile_MPa"] * vc
     sig_c_allow = sy_al * (1.0 - vc) + MATERIAL_LIMITS["Al2O3_comp_MPa"] * vc
-    return {"vm_allow_MPa": float(sig_vm_allow), "tens_allow_MPa": float(sig_t_allow), "comp_allow_MPa": float(sig_c_allow)}
+    return {
+        "vm_allow_MPa": float(sig_t_allow),
+        "al_matrix_yield_MPa": float(sy_al),
+        "tens_allow_MPa": float(sig_t_allow),
+        "comp_allow_MPa": float(sig_c_allow),
+    }
 
 
 def mori_tanaka_modulus(E_m: float, E_c: float, vc: float, nu: float = 0.30) -> float:
@@ -149,7 +161,7 @@ def mori_tanaka_modulus(E_m: float, E_c: float, vc: float, nu: float = 0.30) -> 
 def compute_layered_section(layers, nu: float = 0.30):
     """
     Compute exact full 6x6 ABD stiffness matrix, scalar A/B/D, shifted neutral plane z0,
-    reduced bending stiffness D_eff, Voigt & equilibrium shear stiffnesses S_voigt/S_exact,
+    reduced bending stiffness D_eff (assumes zero in-plane resultant N=0), Voigt & equilibrium-derived shear stiffness S_voigt/S_eq (aliased as S_exact),
     and full inertia moments I0, I1 (mass-centroid coupling), I2 (about z0), I2_mid (about z=0).
     layers: list of (z_bot, z_top, E_Pa, rho_kgm3)
     """
@@ -192,7 +204,7 @@ def compute_layered_section(layers, nu: float = 0.30):
     return {
         "A": A, "B": B, "D": D, "z0": z0, "z_mass": z_mass,
         "D_eff": D_eff, "D_ratio": D / D_eff,
-        "S_voigt": S_voigt, "S_exact": S_exact,
+        "S_voigt": S_voigt, "S_eq": S_exact, "S_exact": S_exact,
         "m_bar": m_bar, "I0": m_bar, "I1": I1, "I2": I2, "I2_mid": I2_mid,
         "ABD": ABD, "D_star": D_star_mat,
     }

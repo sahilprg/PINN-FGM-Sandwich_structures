@@ -1,0 +1,2 @@
+PINN_MAPE_pct,PINN_P95_pct,PINN_R2,ANN_MAPE_pct,ANN_P95_pct,ANN_R2,n_cal,q_level_finite,q_conf_finite_higher
+8.1,24.8,0.9828,8.78,25.01,0.9737,60,0.9667,2.2817
