@@ -11,6 +11,10 @@ from fgmplate.layerwise import solve_layerwise_fe, auto_z_planes
 from fgmplate.solver import solve_plate, assess_shell_regime
 from fgmplate.buckling import solve_buckling_fe
 from fgmplate.dynamics import solve_modal_dynamics
+from fgmplate.thermo import (
+    props_constituents_T, props_fgm_T, solve_1d_temperature_profile,
+    localize_phase_stresses_mt, solve_thermo_fe, solve_updated_thermal_buckling,
+)
 
 __all__ = [
     "MATERIALS",
@@ -32,4 +36,10 @@ __all__ = [
     "assess_shell_regime",
     "solve_buckling_fe",
     "solve_modal_dynamics",
+    "props_constituents_T",
+    "props_fgm_T",
+    "solve_1d_temperature_profile",
+    "localize_phase_stresses_mt",
+    "solve_thermo_fe",
+    "solve_updated_thermal_buckling",
 ]
