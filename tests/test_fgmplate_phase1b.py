@@ -54,7 +54,7 @@ class TestFgmplatePhase1B(unittest.TestCase):
             ef1 = (res["f1_Hz"] / float(r["f1_Hz"]) - 1.0) * 100.0
             ew = ((res["w_max_m"] * 1e3) / float(r["w_max_mm"]) - 1.0) * 100.0
             out_rows.append({
-                "BC": bc_name, "time_s": round(dt, 3),
+                "BC": bc_name,
                 "f1_ANSYS_Hz": float(r["f1_Hz"]), "f1_FE_Hz": round(res["f1_Hz"], 3), "df1_pct": round(ef1, 4),
                 "w_ANSYS_mm": float(r["w_max_mm"]), "w_FE_mm": round(res["w_max_m"] * 1e3, 6), "dw_pct": round(ew, 4),
             })

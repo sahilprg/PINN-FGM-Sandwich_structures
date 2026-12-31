@@ -45,7 +45,7 @@ class TestFgmplatePhase3(unittest.TestCase):
                 ncr_fe = res["N_cr_kN_per_m"][m_idx]
                 err = (ncr_fe / ncr_a - 1.0) * 100.0
                 out_rows.append({
-                    "BC": bc_name, "Mode": m_idx + 1, "time_s": round(dt, 3),
+                    "BC": bc_name, "Mode": m_idx + 1,
                     "Ncr_ANSYS_kN_m": ncr_a, "Ncr_FE_kN_m": round(ncr_fe, 2), "dNcr_pct": round(err, 4),
                 })
                 print(f"  {bc_name} Mode {m_idx+1} ({dt:.2f}s) | N_cr = {ncr_fe:9.2f} vs {ncr_a:9.2f} kN/m ({err:+.3f}%)")

@@ -116,6 +116,11 @@ class TestPhase2EmulatorSolver(unittest.TestCase):
             d_conf = _post("/api/confirm", {"a_mm": 100, "b_mm": 100, "h_mm": 5, "core_frac": 0.6, "n_grad": 2.0, "d_hole_mm": 20, "BC": "SSSS", "Load_N": 1000, "dT_K": 0})
             self.assertEqual(d_conf["status"], "SOLVER_CONFIRMED")
             self.assertEqual(len(d_conf["solver"]["modes_Hz"]), 4)
+            self.assertTrue(d_conf["buckling"]["available"])
+            self.assertLess(abs(d_conf["buckling"]["N_cr1_kN_per_m"] / 5951.70 - 1.0), 0.01)
+            self.assertTrue(d_conf["dynamics"]["available"])
+            self.assertEqual(len(d_conf["dynamics"]["modes_Hz"]), 8)
+            self.assertGreater(d_conf["dynamics"]["modal_static_capture_pct"], 98.0)
 
             d_inv = _post("/api/inverse", {"target_f1_Hz": 4000, "d_hole_mm": 20, "BC": "SSSS", "a_mm": 100, "b_mm": 100, "Load_N": 1500, "dT_K": 0})
             self.assertEqual(d_inv["status"], "SOLVER_CONFIRMED")
@@ -123,6 +128,50 @@ class TestPhase2EmulatorSolver(unittest.TestCase):
             server.shutdown()
             server.server_close()
             th.join(timeout=5)
+
+
+    def test_phase3_confirm_buckling_dynamics_and_scope_guards(self):
+        # 1. Model C CCCC baseline: buckling matches 0.5 mm ANSYS (14133.73 kN/m) + 8-mode dynamics
+        r_cccc = self.engine.confirm_with_solver({
+            "model": "ModelC", "a_mm": 100.0, "b_mm": 100.0, "h_mm": 5.0,
+            "core_frac": 0.60, "n_grad": 2.0, "d_hole_mm": 20.0, "BC": "CCCC",
+            "Load_N": 1000.0, "zeta": 0.02, "td_ratio": 0.50, "dT_K": 0.0,
+        })
+        self.assertTrue(r_cccc["accepted"])
+        self.assertTrue(r_cccc["buckling"]["available"])
+        self.assertLess(abs(r_cccc["buckling"]["N_cr1_kN_per_m"] / 14133.73 - 1.0), 0.01)
+        self.assertTrue(r_cccc["dynamics"]["available"])
+        self.assertGreater(r_cccc["dynamics"]["modal_static_capture_pct"], 98.0)
+        self.assertGreater(r_cccc["dynamics"]["daf_peak"], 1.40)
+        self.assertLess(r_cccc["dynamics"]["daf_peak"], 1.90)
+        self.assertEqual(len(r_cccc["dynamics"]["frf_f_Hz"]), 180)
+        self.assertEqual(len(r_cccc["dynamics"]["w_dyn_um"]), 180)
+
+        # 2. Non-buckling BC (CFCF): buckling cleanly unavailable, 8-mode dynamics still runs
+        r_cfcf = self.engine.confirm_with_solver({
+            "model": "ModelC", "a_mm": 100.0, "b_mm": 100.0, "h_mm": 5.0,
+            "core_frac": 0.60, "n_grad": 2.0, "d_hole_mm": 20.0, "BC": "CFCF",
+            "Load_N": 500.0, "dT_K": 0.0,
+        })
+        self.assertTrue(r_cfcf["accepted"])
+        self.assertFalse(r_cfcf["buckling"]["available"])
+        self.assertTrue(r_cfcf["dynamics"]["available"])
+
+        # 3. Soft-core Layerwise plate: honestly marks FSDT-only buckling/dynamics unavailable
+        r_soft = self.engine.confirm_with_solver({
+            "model": "ModelA", "a_mm": 80.0, "b_mm": 80.0, "h_mm": 10.0,
+            "core_frac": 0.60, "d_hole_mm": 16.0, "e_core_mpa": 400.0,
+            "BC": "SSSS", "Load_N": 500.0, "dT_K": 0.0, "n_sector": 6, "n_radial": 4,
+        })
+        self.assertTrue(r_soft["accepted"])
+        self.assertEqual(r_soft["tier"], "tier1b_layerwise_q8_sri")
+        self.assertFalse(r_soft["buckling"]["available"])
+        self.assertFalse(r_soft["dynamics"]["available"])
+
+        # 4. Invalid damping / pulse ratio fails closed
+        r_bad_z = self.engine.confirm_with_solver({"a_mm": 100.0, "b_mm": 100.0, "h_mm": 5.0, "zeta": 1.2, "dT_K": 0.0})
+        self.assertFalse(r_bad_z["accepted"])
+        self.assertEqual(r_bad_z["status"], "REJECTED_INPUT")
 
 
 if __name__ == "__main__":

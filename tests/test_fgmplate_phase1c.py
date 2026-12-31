@@ -65,7 +65,7 @@ class TestFgmplatePhase1C(unittest.TestCase):
             ef_b = (t1b["f1_Hz"] / f3 - 1.0) * 100.0
             ew_b = (t1b["w_max_m"] / w3 - 1.0) * 100.0
             rows.append({
-                "Case": label, "n_slices": t1b["n_slices"], "time_s": round(dt, 3),
+                "Case": label, "n_slices": t1b["n_slices"],
                 "f1_Exact3D_Hz": round(f3, 2), "FSDT_df1_pct": round(ef_a, 3), "LW_df1_pct": round(ef_b, 3),
                 "FSDT_dw_pct": round(ew_a, 3), "LW_dw_pct": round(ew_b, 3),
             })
