@@ -1,3 +1,8 @@
+# [PHASE 0 AUDIT — SUPERSEDED / THERMAL SAFETY FROZEN]
+# Retained for historical audit traceability only. The face-only SF>=1.5 thermal claims
+# produced here are superseded because 22-layer KEYOPT(8)=2 auditing revealed graded-core
+# compressive stresses with SF=0.82-0.86 under SSSS-I. See CLAIMS_LEDGER.md.
+
 import os
 import math
 import time

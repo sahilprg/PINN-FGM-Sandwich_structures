@@ -1,0 +1,5 @@
+Case,Mode,Eigenvalue,Max_MAC_vs_Prev,SHA256_16,Filename
+BUCKLE_CCCC,1,14133.728,0.0,943c17d4e041da44,fig14_modelC_0p5mm_buckle_CCCC_mode1.png
+BUCKLE_CCCC,2,17837.294,0.00081,9a0e2c1958ff495c,fig14_modelC_0p5mm_buckle_CCCC_mode2.png
+BUCKLE_CCCC,3,26358.279,2.6e-05,1ab3d2e11c8b6dba,fig14_modelC_0p5mm_buckle_CCCC_mode3.png
+BUCKLE_CCCC,4,29307.46,0.65505,cf3b006a302a5100,fig14_modelC_0p5mm_buckle_CCCC_mode4.png

@@ -1,13 +1,13 @@
 {
   "files": {
-    "ceramic_s1_10boot_meta.json": "8637130978f32b0bcedc9742d0f98252dd11d2fc2715dfdd0226b9f1d1a9445c",
-    "ceramic_s1_10boot_weights.pt": "f25cee4a757f1c8ae11f95b062fb76d748946192831a2597d6f3586f202fd338",
+    "ceramic_s1_10boot_meta.json": "0077b0f43b5000aaf9196e70652dc82088677109da2dfd75b4a5348b3499d23f",
+    "ceramic_s1_10boot_weights.pt": "4556fb24af94fadb0fed9894e3eeb52846987283cbd9661148c0f48f3e0178d9",
     "dynamic_ode_meta.json": "bbfdecf3979b2235f9a6172925bdd4431cef845c76732e1622ce068c6473f933",
     "dynamic_ode_weights.pt": "644f547677efa51e3cd3953111a311171aae304b84379c71a0e7c369b2d9c455",
     "feasible_thermo_meta.json": "7935f00356ffdb78c09b51befe6a947bf5a482f1c3c7274e3ea041eadc44ef42",
     "feasible_thermo_weights.pt": "adc055a7cbc8d27e6094143731892e3d45fa419bb13a82cb55ad7da05a8faf3f",
-    "mech_al_10boot_meta.json": "7cf3521098e21b02ec18359f1289a199eae1ebe4b1959eaa0abe38c83d25dc1a",
-    "mech_al_10boot_weights.pt": "a036fe3e5f1a87742c85c820ee2b5e3aa13f2e5a1aa26334d9f430a3417c81fe"
+    "mech_al_10boot_meta.json": "76ed2cb2e9dd322007cbf81e568e18f8732eb2e26d86d5086e8121f57820f024",
+    "mech_al_10boot_weights.pt": "05fe03ed520118bb67cf075947c0173e86d272d5a72ba40ce634d9f91995a5e5"
   },
-  "schema": "asme_vv10_safe_bundles_v3_lf_s1"
+  "schema": "asme_vv10_safe_bundles_v4_p0_frozen_conformal"
 }

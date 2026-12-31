@@ -175,37 +175,75 @@ class TestPriorsBCsAndVVInvariants(unittest.TestCase):
         m46 = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m46)
         eng = m46.ModelCDigitalTwinEngine()
-        r0 = eng.predict({"a_mm": 100.0, "b_mm": 100.0, "h_mm": 5.0, "core_frac": 0.60, "n_grad": 2.0, "d_hole_mm": 20.0, "BC": "SSSS", "Load_N": 1000.0, "dT_K": 35.0})
+        r0 = eng.predict({"a_mm": 100.0, "b_mm": 100.0, "h_mm": 5.0, "core_frac": 0.60, "n_grad": 2.0, "d_hole_mm": 20.0, "BC": "SSSS", "Load_N": 1000.0, "dT_K": 0.0})
+        self.assertTrue(r0["gate"]["accepted"])
         self.assertIsNone(r0["thermo"]["w_th_um"])
-        self.assertEqual(r0["safety"]["Cer_metric"], "explicit_max_principal_s1_conformal_ucb95")
-        r_cc = eng.predict({"a_mm": 100.0, "b_mm": 100.0, "h_mm": 5.0, "core_frac": 0.60, "n_grad": 2.0, "d_hole_mm": 20.0, "BC": "CCCC", "Load_N": 1000.0, "dT_K": 35.0})
-        self.assertIsNone(r_cc["safety"]["SF_Al"])
-        self.assertEqual(r_cc["safety"]["superposition_status"], "INCOMPATIBLE_BC_REFUSED")
-        g_z = ec.check_validity_gate({"a_mm": 100.0, "b_mm": 100.0, "h_mm": 5.0, "core_frac": 0.60, "n_grad": 2.0, "d_hole_mm": 20.0, "BC": "SSSS", "zeta": 0.50})
-        self.assertFalse(g_z["accepted"])
-        r_inf = eng.inverse_design({"target_f1_Hz": 4000.0, "d_hole_mm": 20.0, "BC": "SSSS", "a_mm": 100.0, "b_mm": 100.0, "dT_K": 35.0, "min_dT_cr_K": 900.0})
-        self.assertFalse(r_inf["accepted"])
-        self.assertEqual(r_inf["status"], "INFEASIBLE_CANDIDATE")
+        self.assertEqual(r0["thermo"]["status"], "FROZEN_PENDING_PHASE6_REBUILD")
+        self.assertEqual(r0["face_screening"]["Cer_metric"], "explicit_max_principal_s1_frozen_conformal_ucb95")
+        r_th = eng.inverse_design({"target_f1_Hz": 4000.0, "d_hole_mm": 20.0, "BC": "SSSS", "a_mm": 100.0, "b_mm": 100.0, "dT_K": 35.0})
+        self.assertFalse(r_th["accepted"])
+        self.assertEqual(r_th["status"], "THERMAL_MODULE_FROZEN")
+        r_inv = eng.inverse_design({"target_f1_Hz": 4000.0, "d_hole_mm": 20.0, "BC": "SSSS", "a_mm": 100.0, "b_mm": 100.0, "Load_N": 1500.0, "dT_K": 0.0})
+        self.assertTrue(r_inv["accepted"])
+        self.assertEqual(r_inv["Load_N"], 1500.0)
 
+    def test_p0_d1_fail_closed_gate_nan_inf_negative_hole_and_missing_manifold(self):
+        import tempfile
+        from pathlib import Path
+        base = {"a_mm": 100.0, "b_mm": 100.0, "h_mm": 5.0, "core_frac": 0.60, "n_grad": 2.0, "d_hole_mm": 20.0, "BC": "SSSS", "Load_N": 1000.0, "dT_K": 0.0}
+        for bad_k, bad_v in [("d_hole_mm", float("nan")), ("Load_N", float("nan")), ("dT_K", float("nan")),
+                             ("a_mm", float("inf")), ("d_hole_mm", -5.0), ("d_hole_mm", 105.0), ("zeta", 0.50)]:
+            q = dict(base); q[bad_k] = bad_v
+            g = ec.check_validity_gate(q)
+            self.assertFalse(g["accepted"], f"Gate failed to reject {bad_k}={bad_v}")
+        ood_box_valid = {"a_mm": 100.0, "b_mm": 80.0, "h_mm": 4.0, "core_frac": 0.8, "n_grad": 0.0, "d_hole_mm": 0.0, "BC": "CCCC", "Load_N": 1000.0, "dT_K": 0.0}
+        orig_dir = ec.SAFE_BUNDLE_DIR
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                ec.SAFE_BUNDLE_DIR = Path(td)
+                g_miss = ec.check_validity_gate(ood_box_valid)
+                self.assertFalse(g_miss["accepted"])
+                self.assertTrue(any("manifold check unavailable" in v for v in g_miss["violations"]))
+        finally:
+            ec.SAFE_BUNDLE_DIR = orig_dir
 
-    def test_u14_cross_file_numeric_and_manifest_consistency(self):
+    def test_p0_d4_frozen_conformal_no_refit_and_manifest_sync(self):
         import json
         manifest = ec.verify_manifest(ec.SAFE_BUNDLE_DIR)
         disk_files = sorted(f for f in os.listdir(ec.SAFE_BUNDLE_DIR) if f != "manifest.sha256.json")
         self.assertEqual(sorted(manifest["files"].keys()), disk_files)
-        u14_meta_bytes = (cfg.RESULTS_DIR / "vv_phase_u14_audit" / "ceramic_s1_10boot_meta.json").read_bytes()
-        sb_meta_bytes = (ec.SAFE_BUNDLE_DIR / "ceramic_s1_10boot_meta.json").read_bytes()
-        self.assertGreater(len(u14_meta_bytes), 500)
-        self.assertEqual(u14_meta_bytes, sb_meta_bytes)
-        s1_meta = json.loads(sb_meta_bytes.decode("utf-8"))
-        df_s1 = pd.read_csv(os.path.join(str(cfg.RESULTS_DIR), "vv_phase_u14_audit", "ceramic_s1_cv_and_finite_conformal.csv")).iloc[0]
-        self.assertAlmostEqual(float(s1_meta["q_conf_finite_higher"]), float(df_s1["q_conf_finite_higher"]), places=4)
-        self.assertEqual(int(s1_meta["in_dim"]), 17)
-        with open(os.path.join(str(cfg.BASE_DIR), "main.tex"), encoding="utf-8") as fh:
-            tex = fh.read()
-        self.assertIn(f"{float(df_s1['PINN_R2']):.4f}", tex)
-        self.assertIn(f"{float(df_s1['q_conf_finite_higher']):.4f}", tex)
-        self.assertIn(f"{float(df_s1['ANN_MAPE_pct']):.2f}", tex)
+        mm = json.loads((ec.SAFE_BUNDLE_DIR / "mech_al_10boot_meta.json").read_text(encoding="utf-8"))
+        s1m = json.loads((ec.SAFE_BUNDLE_DIR / "ceramic_s1_10boot_meta.json").read_text(encoding="utf-8"))
+        self.assertFalse(mm["refit_after_calibration"])
+        self.assertFalse(s1m["refit_after_calibration"])
+        self.assertEqual(int(mm["n_train"]) + int(mm["n_cal"]) + int(mm["n_blind_test"]), 360)
+        self.assertEqual(int(s1m["in_dim"]), 17)
+        df_b = pd.read_csv(os.path.join(str(cfg.RESULTS_DIR), "vv_phase_p0_audit", "frozen_conformal_blind_eval.csv"))
+        self.assertEqual(len(df_b), 4)
+        self.assertTrue((df_b["Blind_Cov_pct"] >= 85.0).all())
+
+
+    def test_p0_d3_d8_unique_pngs_claims_ledger_and_no_forbidden_claims(self):
+        import glob, hashlib
+        from pathlib import Path
+        root = str(cfg.BASE_DIR)
+        pngs = sorted(
+            glob.glob(os.path.join(root, "paper_figures", "fig13_modelC_0p5mm_mode*.png"))
+            + glob.glob(os.path.join(root, "paper_figures", "fig14_modelC_0p5mm_buckle_*_mode*.png"))
+        )
+        self.assertEqual(len(pngs), 12)
+        hashes = {hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in pngs}
+        self.assertEqual(len(hashes), 12, "Duplicate mode/buckling PNG detected!")
+        self.assertTrue(os.path.exists(os.path.join(root, "CLAIMS_LEDGER.md")))
+        tex = Path(root, "main.tex").read_text(encoding="utf-8")
+        self.assertNotIn("1,440 verified simulations", tex)
+        self.assertNotIn(r"2.1\times 10^{-10}", tex)
+        for key in (r"\bibitem{li2008}", r"\bibitem{brischetto2009}", r"\bibitem{nguyen2014}", r"\bibitem{srinivas1970}"):
+            self.assertIn(key, tex)
+        self.assertIn("12/15", tex)
+        rm_txt = Path(root, "README.md").read_text(encoding="utf-8")
+        self.assertIn("FROZEN", rm_txt)
+        self.assertIn("CLAIMS_LEDGER.md", rm_txt)
 
 
 if __name__ == "__main__":

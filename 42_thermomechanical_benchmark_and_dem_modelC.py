@@ -114,7 +114,7 @@ def compute_thermo_section(layers):
             z = 0.5 * (za + zb) + 0.5 * (zb - za) * xg
             Fz = cum + Qi * (0.5 * (z ** 2 - za ** 2) - z0 * (z - za))
             U_sh += (0.5 * (zb - za) * wg) * (Fz ** 2) / Gi
-        cum += Qi * (0.5 * (zb ** 2 - za ** 2) - z0 * (z - za))
+        cum += Qi * (0.5 * (zb ** 2 - za ** 2) - z0 * (zb - za))
     S_exact = (D_eff ** 2) / U_sh
     return {
         "A": A, "B": B, "D": D, "z0": z0, "D_eff": D_eff, "S_exact": S_exact,

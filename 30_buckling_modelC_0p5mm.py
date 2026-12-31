@@ -155,44 +155,71 @@ def run_uniaxial_buckling(mapdl, bc_name: str, export_figs: bool = True):
     mapdl.solve()
     mapdl.finish()
 
+    import hashlib
     mapdl.post1()
-    for old_png in glob.glob(os.path.join(WORK_DIR, "*.png")):
-        os.remove(old_png)
-
-    if export_figs:
-        mapdl.run("/SHOW,PNG,,0")
-        mapdl.run("/GFILE,1200")
-        mapdl.run("/RGB,INDEX,100,100,100,0")
-        mapdl.run("/RGB,INDEX,80,80,80,13")
-        mapdl.run("/RGB,INDEX,60,60,60,14")
-        mapdl.run("/RGB,INDEX,0,0,0,15")
-        mapdl.run("/EDGE,1,0")
-        mapdl.run("/VIEW,1,1,1,1")
-        mapdl.run("/VUP,1,Z")
-        mapdl.run("/DSCALE,1,AUTO")
-
-    rows = []
+    rows, mode_vecs, mode_hashes, audit_rows = [], [], set(), []
     for m in range(1, 5):
         mapdl.set(1, m)
         blf_m = float(mapdl.get(f"BLF{m}", "MODE", m, "FREQ"))
+        blf_act = float(mapdl.get("BACT", "ACTIVE", 0, "SET", "FREQ"))
+        assert abs(blf_m - blf_act) < 1e-2, f"{bc_name} Mode {m} SET mismatch: MODE={blf_m} vs ACTIVE={blf_act}"
         ncr_m = blf_m * N_REF_PER_M
         ncr_kn_m = ncr_m / 1000.0
         total_kn = (ncr_m * ly) / 1000.0
         rows.append((bc_name, m, blf_m, ncr_m, ncr_kn_m, total_kn))
-        print(
-            f"  {bc_name} Mode {m}: BLF = {blf_m:10.4f} | "
-            f"N_cr = {ncr_kn_m:9.2f} kN/m | Total F_cr = {total_kn:7.2f} kN"
-        )
-        if export_figs:
-            mapdl.run("PLNSOL,U,Z,0,1.0")
 
-    if export_figs:
-        mapdl.run("/SHOW,CLOSE")
-        pngs = sorted(glob.glob(os.path.join(WORK_DIR, "*.png")))
-        for m, src_png in enumerate(pngs[:4], start=1):
+        uz_m = np.asarray(mapdl.post_processing.nodal_displacement("Z"), dtype=np.float64)
+        max_mac = 0.0
+        for u_prev in mode_vecs:
+            num = float(np.dot(uz_m, u_prev)) ** 2
+            den = float(np.dot(uz_m, uz_m) * np.dot(u_prev, u_prev)) + 1e-30
+            max_mac = max(max_mac, num / den)
+        assert max_mac < 0.90, f"Duplicate buckling mode {bc_name} Mode {m}: max MAC={max_mac:.4f}"
+        mode_vecs.append(uz_m)
+
+        h_hex = "no_export"
+        if export_figs:
+            for old_png in glob.glob(os.path.join(WORK_DIR, "*.png")):
+                os.remove(old_png)
+            mapdl.run("/SHOW,PNG,,0")
+            mapdl.run("/GFILE,1200")
+            mapdl.run("/RGB,INDEX,100,100,100,0")
+            mapdl.run("/RGB,INDEX,80,80,80,13")
+            mapdl.run("/RGB,INDEX,60,60,60,14")
+            mapdl.run("/RGB,INDEX,0,0,0,15")
+            mapdl.run("/EDGE,1,0")
+            mapdl.run("/VIEW,1,1,1,1")
+            mapdl.run("/VUP,1,Z")
+            mapdl.run("/DSCALE,1,AUTO")
+            mapdl.run("PLNSOL,U,Z,0,1.0")
+            mapdl.run("/SHOW,CLOSE")
+
+            new_pngs = sorted(glob.glob(os.path.join(WORK_DIR, "*.png")), key=os.path.getmtime)
+            assert len(new_pngs) >= 1, f"No PNG generated for {bc_name} buckling Mode {m}"
+            src_png = new_pngs[-1]
+            data = open(src_png, "rb").read()
+            assert len(data) > 5000, f"PNG too small ({len(data)} B) for {bc_name} Mode {m}"
+            h_hex = hashlib.sha256(data).hexdigest()
+            assert h_hex not in mode_hashes, f"Duplicate buckling PNG SHA-256 on {bc_name} Mode {m}: {h_hex[:12]}"
+            mode_hashes.add(h_hex)
+
             dst_png = os.path.join(FIG_DIR, f"fig14_modelC_0p5mm_buckle_{bc_name}_mode{m}.png")
             shutil.copy2(src_png, dst_png)
-            print(f"  Saved -> {dst_png}")
+            audit_rows.append((f"BUCKLE_{bc_name}", m, round(ncr_kn_m, 3), round(max_mac, 6), h_hex[:16], os.path.basename(dst_png)))
+
+        print(
+            f"  {bc_name} Mode {m}: BLF = {blf_m:10.4f} | N_cr = {ncr_kn_m:9.2f} kN/m | "
+            f"max_MAC_prev={max_mac:.4f} | sha256={h_hex[:12]}"
+        )
+
+    if export_figs:
+        p0_dir = os.path.join(BASE_DIR, "results", "vv_phase_p0_audit")
+        os.makedirs(p0_dir, exist_ok=True)
+        ap = os.path.join(p0_dir, f"d3_buckle_{bc_name}_png_audit.csv")
+        with open(ap, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("Case,Mode,Eigenvalue,Max_MAC_vs_Prev,SHA256_16,Filename\n")
+            for r in audit_rows:
+                fh.write(",".join(map(str, r)) + "\n")
 
     return rows
 

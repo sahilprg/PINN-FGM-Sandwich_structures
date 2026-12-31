@@ -1,0 +1,5 @@
+Case,Mode,Eigenvalue,Max_MAC_vs_Prev,SHA256_16,Filename
+MODAL_SSSS,1,3143.124,0.0,01664497a33eaee9,fig13_modelC_0p5mm_mode1.png
+MODAL_SSSS,2,7733.007,3.6e-05,3dc58ba07286e660,fig13_modelC_0p5mm_mode2.png
+MODAL_SSSS,3,7733.007,9.8e-05,b1b36e8720a1f513,fig13_modelC_0p5mm_mode3.png
+MODAL_SSSS,4,12267.669,6.7e-05,a0efa37db85fd9a7,fig13_modelC_0p5mm_mode4.png

@@ -300,22 +300,49 @@ def build_feasible_thermo_features_and_priors(rows):
     return np.asarray(X_l, dtype=np.float32), np.asarray(P_l, dtype=np.float32), meta
 
 
+def _all_finite(*vals) -> bool:
+    return all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(float(v)) for v in vals)
+
+
 def check_validity_gate(req: dict) -> dict:
     """
-    Hard ASME V&V 10 domain-validity gate for Model C.
-    Never silently clips out-of-range inputs; explicitly flags & rejects unsupported queries.
+    Fail-closed ASME V&V 10 domain-validity gate for Model C.
+    - Rejects any non-finite (NaN/Inf) or non-numeric input immediately.
+    - Never silently clips out-of-range inputs.
+    - Fails closed if the Mahalanobis manifold file is missing or unreadable.
     """
     vd = cfg.VERIFIED_DOMAIN_MODELC
-    a_mm = float(req.get("a_mm", 100.0))
-    b_mm = float(req.get("b_mm", 100.0))
-    h_mm = float(req.get("h_mm", 5.0))
-    cf = float(req.get("core_frac", 0.60))
-    n_g = float(req.get("n_grad", 2.0))
-    d_mm = float(req.get("d_hole_mm", 20.0))
-    bc = str(req.get("BC", "SSSS"))
-    load_N = float(req.get("Load_N", 1000.0))
-    dT_K = float(req.get("dT_K", 35.0))
-    h_conv = float(req.get("h_conv_Wm2K", 1000.0))
+    try:
+        a_mm = float(req.get("a_mm", 100.0))
+        b_mm = float(req.get("b_mm", 100.0))
+        h_mm = float(req.get("h_mm", 5.0))
+        cf = float(req.get("core_frac", 0.60))
+        n_g = float(req.get("n_grad", 2.0))
+        d_mm = float(req.get("d_hole_mm", 20.0))
+        bc = str(req.get("BC", "SSSS"))
+        load_N = float(req.get("Load_N", 1000.0))
+        dT_K = float(req.get("dT_K", 0.0))
+        h_conv = float(req.get("h_conv_Wm2K", 1000.0))
+        z_in = float(req["zeta"]) if "zeta" in req else None
+        td_in = float(req["td_ratio"]) if "td_ratio" in req else None
+    except (TypeError, ValueError) as exc:
+        return {
+            "accepted": False,
+            "violations": [f"non-numeric input ({type(exc).__name__}); refusing prediction"],
+            "cautions": [], "a_over_h": None, "d_over_min_ab": None, "aspect_ratio": None, "d_mahal": None,
+        }
+
+    num_vals = [a_mm, b_mm, h_mm, cf, n_g, d_mm, load_N, dT_K, h_conv]
+    if z_in is not None:
+        num_vals.append(z_in)
+    if td_in is not None:
+        num_vals.append(td_in)
+    if not _all_finite(*num_vals):
+        return {
+            "accepted": False,
+            "violations": ["non-finite input (NaN or Inf); refusing prediction"],
+            "cautions": [], "a_over_h": None, "d_over_min_ab": None, "aspect_ratio": None, "d_mahal": None,
+        }
 
     violations, cautions = [], []
     if not (vd["a_mm"][0] <= a_mm <= vd["a_mm"][1]):
@@ -331,54 +358,73 @@ def check_validity_gate(req: dict) -> dict:
     if bc not in BC_LIST:
         violations.append(f"BC='{bc}' not in supported {BC_LIST}")
 
-    min_ab = max(min(a_mm, b_mm), 1e-6)
-    ah = min_ab / max(h_mm, 1e-6)
-    ar = max(a_mm / max(b_mm, 1e-6), b_mm / max(a_mm, 1e-6))
+    if a_mm <= 0.0 or b_mm <= 0.0 or h_mm <= 0.0:
+        return {
+            "accepted": False,
+            "violations": violations + ["non-positive geometry (a_mm, b_mm, h_mm must be > 0)"],
+            "cautions": cautions, "a_over_h": None, "d_over_min_ab": None, "aspect_ratio": None, "d_mahal": None,
+        }
+
+    min_ab = min(a_mm, b_mm)
+    ah = min_ab / h_mm
+    ar = max(a_mm / b_mm, b_mm / a_mm)
     dr = d_mm / min_ab
 
     if ah < 7.0:
-        violations.append(f"min(a,b)/h={ah:.2f} < 7.0 (below 3D SOLID186 audited thick limit)")
+        violations.append(f"min(a,b)/h={ah:.2f} < 7.0 (below audited thick limit)")
     elif ah < vd["min_ab_over_h"]:
-        cautions.append(f"Thick plate min(a,b)/h={ah:.2f} in [7.0, 10.0): verified at 4 Model C 3D points (not full envelope)")
+        cautions.append(f"Thick plate min(a,b)/h={ah:.2f} in [7.0, 10.0): verified on 4 Model C 3D points (not full envelope)")
     if ar > vd["aspect_ratio_max"]:
         violations.append(f"aspect_ratio={ar:.2f} > {vd['aspect_ratio_max']} (OOD aspect ratio)")
-    if d_mm < 0.0 or dr > vd["d_over_min_ab_al"][1]:
+    if d_mm < 0.0 or d_mm >= min_ab:
+        violations.append(f"d_hole_mm={d_mm:.2f} invalid for min(a,b)={min_ab:.1f} mm (must satisfy 0 <= D < min(a,b))")
+    elif dr > vd["d_over_min_ab_al"][1]:
         violations.append(f"D/min(a,b)={dr:.3f} outside verified [0.00, {vd['d_over_min_ab_al'][1]}]")
     elif dr > vd["d_over_min_ab"][1]:
-        cautions.append(f"Large hole D/min(a,b)={dr:.3f} in (0.40, 0.60]: covered by +12 active-learning extension")
+        cautions.append(f"Large hole D/min(a,b)={dr:.3f} in (0.40, 0.60]: boundary region; route critical designs to solver")
     if d_mm < 1e-6:
-        cautions.append("Intact plate (D=0): stress-tail error is higher across D=0 to perforated transition")
+        cautions.append("Intact plate (D=0): higher stress-tail uncertainty across D=0 transition")
     if load_N <= 0.0 or load_N > vd["load_N_max"]:
         violations.append(f"Load_N={load_N:.1f} outside linear elastic screening range (0, {vd['load_N_max']}] N")
     elif abs(load_N - vd["load_N_train"]) > 1.0:
-        cautions.append(f"Load_N={load_N:.0f} N scales linearly from 1000 N primary training load (check geometric/material linearity)")
+        cautions.append(f"Load_N={load_N:.0f} N scales linearly from 1000 N training load")
     if dT_K < 0.0 or dT_K > 65.0:
-        violations.append(f"dT_K={dT_K:.1f} K outside feasible convective Thermo-PINN window [0, 65] K")
-    elif dT_K > vd["dT_hot_sf15_K"]:
-        cautions.append(f"dT_K={dT_K:.1f} K exceeds bottom-Al SF>=1.5 ceiling (35 K); graded core compressive yield occurs lower")
+        violations.append(f"dT_K={dT_K:.1f} K outside [0, 65] K")
+    elif dT_K > 1e-6:
+        cautions.append("Thermal safety module is FROZEN pending Phase 6 rebuild (core SF < 1 under SSSS-I); pure mechanical screening only")
     if not (vd["h_conv_Wm2K"][0] <= h_conv <= vd["h_conv_Wm2K"][1]):
         violations.append(f"h_conv={h_conv:.0f} outside verified [{vd['h_conv_Wm2K'][0]}, {vd['h_conv_Wm2K'][1]}] W/m2K")
-    if "zeta" in req:
-        z_in = float(req["zeta"])
-        if not (vd["zeta"][0] <= z_in <= vd["zeta"][1]):
-            violations.append(f"zeta={z_in:.4f} outside verified [{vd['zeta'][0]}, {vd['zeta'][1]}] (no silent clipping)")
-    if "td_ratio" in req:
-        td_in = float(req["td_ratio"])
-        if not (vd["td_ratio"][0] <= td_in <= vd["td_ratio"][1]):
-            violations.append(f"td_ratio={td_in:.3f} outside verified [{vd['td_ratio'][0]}, {vd['td_ratio'][1]}] (no silent clipping)")
+    if z_in is not None and not (vd["zeta"][0] <= z_in <= vd["zeta"][1]):
+        violations.append(f"zeta={z_in:.4f} outside verified [{vd['zeta'][0]}, {vd['zeta'][1]}] (no silent clipping)")
+    if td_in is not None and not (vd["td_ratio"][0] <= td_in <= vd["td_ratio"][1]):
+        violations.append(f"td_ratio={td_in:.3f} outside verified [{vd['td_ratio'][0]}, {vd['td_ratio'][1]}] (no silent clipping)")
 
+    # Fail-closed joint Mahalanobis manifold gate (never silently pass when unavailable)
     m_info = {"d_mahal": None, "thr_975": None, "thr_990": None}
-    if bc in BC_LIST and a_mm > 0 and b_mm > 0 and h_mm > 0 and 0.0 <= cf <= 1.0 and n_g >= 0.0 and d_mm >= 0.0:
+    if bc in BC_LIST and 0.0 <= cf <= 1.0 and n_g >= 0.0 and 0.0 <= d_mm < min_ab and load_N > 0.0:
         try:
-            m_info = compute_mahalanobis_distance({"a_mm": a_mm, "b_mm": b_mm, "h_mm": h_mm, "core_frac": cf, "n_grad": n_g, "d_hole_mm": d_mm, "BC": bc, "Load_N": max(load_N, 1.0)})
-            if m_info["d_mahal"] is not None:
-                if m_info["d_mahal"] > m_info["thr_990"]:
-                    violations.append(f"Joint Mahalanobis d_M={m_info['d_mahal']:.2f} > 99% ID threshold ({m_info['thr_990']:.2f})")
-                elif m_info["d_mahal"] > m_info["thr_975"]:
-                    cautions.append(f"Joint Mahalanobis d_M={m_info['d_mahal']:.2f} in 97.5-99% manifold tail")
-        except Exception:
-            pass
-    return {"accepted": len(violations) == 0, "violations": violations, "cautions": cautions, "a_over_h": round(ah, 2), "d_over_min_ab": round(dr, 3), "aspect_ratio": round(ar, 2), "d_mahal": m_info["d_mahal"]}
+            m_info = compute_mahalanobis_distance({
+                "a_mm": a_mm, "b_mm": b_mm, "h_mm": h_mm, "core_frac": cf,
+                "n_grad": n_g, "d_hole_mm": d_mm, "BC": bc, "Load_N": load_N,
+            })
+            if m_info["d_mahal"] is None:
+                violations.append("manifold check unavailable (missing mahalanobis_gate); refusing prediction")
+            elif m_info["d_mahal"] > m_info["thr_990"]:
+                violations.append(f"Joint Mahalanobis d_M={m_info['d_mahal']:.2f} > 99% ID threshold ({m_info['thr_990']:.2f})")
+            elif m_info["d_mahal"] > m_info["thr_975"]:
+                cautions.append(f"Joint Mahalanobis d_M={m_info['d_mahal']:.2f} in 97.5-99% manifold tail")
+        except Exception as exc:
+            violations.append(f"manifold check unavailable ({type(exc).__name__}); refusing prediction")
+
+    return {
+        "accepted": len(violations) == 0,
+        "violations": violations,
+        "cautions": cautions,
+        "a_over_h": round(ah, 2),
+        "d_over_min_ab": round(dr, 3),
+        "aspect_ratio": round(ar, 2),
+        "d_mahal": m_info["d_mahal"],
+    }
 
 
 def estimate_higher_mode_ratio(a_mm: float = 100.0, b_mm: float = 100.0, bc: str = "SSSS") -> float:
@@ -513,20 +559,27 @@ def nadeau_bengio_ttest(e_ann, e_pinn, n_test_over_train=0.25):
     return mu, t_nb, p_nb, t_nv, p_nv
 
 
-_MAHAL_CACHE = None
+_MAHAL_CACHE = {}
 
 def compute_mahalanobis_distance(req: dict) -> dict:
-    """Compute joint 11-feature Mahalanobis distance against Model C training manifold."""
-    global _MAHAL_CACHE
-    if _MAHAL_CACHE is None:
-        mpath = SAFE_BUNDLE_DIR / "mech_al_10boot_meta.json"
+    """Compute joint 11-feature Mahalanobis distance against Model C training manifold (fail-closed)."""
+    mpath = Path(SAFE_BUNDLE_DIR) / "mech_al_10boot_meta.json"
+    key = str(mpath.resolve())
+    if not mpath.exists():
+        _MAHAL_CACHE.pop(key, None)
+        raise FileNotFoundError(f"Missing Mahalanobis manifold metadata: {mpath}")
+    mtime = mpath.stat().st_mtime_ns
+    cached = _MAHAL_CACHE.get(key)
+    if cached is None or cached[0] != mtime:
         with open(mpath, "r", encoding="utf-8") as fh:
             mm = json.load(fh)
-        _MAHAL_CACHE = mm.get("mahalanobis_gate", None)
-    if _MAHAL_CACHE is None:
-        return {"d_mahal": None, "thr_975": None, "thr_990": None}
+        mg = mm.get("mahalanobis_gate", None)
+        if mg is None:
+            raise KeyError("mahalanobis_gate missing from mech_al_10boot_meta.json")
+        _MAHAL_CACHE[key] = (mtime, mg)
+    mg = _MAHAL_CACHE[key][1]
     X_m, _ = build_mech_features_and_priors_modelC([req])
-    diff = X_m[0, :11].astype(np.float64) - np.asarray(_MAHAL_CACHE["mu"], dtype=np.float64)
-    cinv = np.asarray(_MAHAL_CACHE["cov_inv"], dtype=np.float64)
+    diff = X_m[0, :11].astype(np.float64) - np.asarray(mg["mu"], dtype=np.float64)
+    cinv = np.asarray(mg["cov_inv"], dtype=np.float64)
     d_m = float(math.sqrt(max(float(diff @ cinv @ diff), 0.0)))
-    return {"d_mahal": round(d_m, 3), "thr_975": float(_MAHAL_CACHE["thr_975"]), "thr_990": float(_MAHAL_CACHE["thr_990"])}
+    return {"d_mahal": round(d_m, 3), "thr_975": float(mg["thr_975"]), "thr_990": float(mg["thr_990"])}

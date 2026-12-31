@@ -1,0 +1,5 @@
+Target,Bound_Side,N_train,N_cal,N_blind,q_conformal,Blind_MAPE_pct,Blind_P95_APE_pct,Blind_Max_APE_pct,Worst_Unsafe_Err_pct,Blind_Cov_k,Blind_Cov_pct,CP95_Lo_pct,CP95_Hi_pct
+f1_Hz,lower,214,73,73,1.4668,0.73,2.36,5.51,2.87,72,98.6,92.6,100.0
+w_max_mm,upper,214,73,73,1.5692,2.23,6.18,11.08,7.07,70,95.9,88.5,99.1
+Bot_Al_vm_MPa,upper,214,73,73,2.4114,4.61,15.21,22.5,21.56,72,98.6,92.6,100.0
+Top_Al2O3_s1_MPa,upper,214,73,73,2.9409,12.55,42.68,74.17,44.8,72,98.6,92.6,100.0

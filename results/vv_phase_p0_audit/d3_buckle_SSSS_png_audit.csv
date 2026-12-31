@@ -1,0 +1,5 @@
+Case,Mode,Eigenvalue,Max_MAC_vs_Prev,SHA256_16,Filename
+BUCKLE_SSSS,1,5951.703,0.0,f41278e54e4037e0,fig14_modelC_0p5mm_buckle_SSSS_mode1.png
+BUCKLE_SSSS,2,10376.05,0.011596,e9ad87baf38d4de5,fig14_modelC_0p5mm_buckle_SSSS_mode2.png
+BUCKLE_SSSS,3,16628.434,0.173813,c78708a718c9ae4c,fig14_modelC_0p5mm_buckle_SSSS_mode3.png
+BUCKLE_SSSS,4,22258.102,9e-06,3757703d7529de5d,fig14_modelC_0p5mm_buckle_SSSS_mode4.png

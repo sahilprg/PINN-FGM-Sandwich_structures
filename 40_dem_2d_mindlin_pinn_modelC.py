@@ -80,7 +80,7 @@ def compute_modelC_section():
             z = 0.5 * (za + zb) + 0.5 * (zb - za) * xig
             Fz = cum + Qi * (0.5 * (z ** 2 - za ** 2) - z0 * (z - za))
             U_shear += (0.5 * (zb - za) * wg) * (Fz ** 2) / Gi
-        cum += Qi * (0.5 * (zb ** 2 - za ** 2) - z0 * (z - za))
+        cum += Qi * (0.5 * (zb ** 2 - za ** 2) - z0 * (zb - za))
 
     S_exact = (D_eff ** 2) / U_shear
     return layers, A, B, D, z0, D_eff, S_exact, m_bar, I2

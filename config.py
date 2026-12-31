@@ -193,7 +193,7 @@ def compute_layered_section(layers, nu: float = 0.30):
             z = 0.5 * (za + zb) + 0.5 * (zb - za) * xg
             Fz = cum + Qi * (0.5 * (z ** 2 - za ** 2) - z0 * (z - za))
             U_sh += (0.5 * (zb - za) * wv) * (Fz ** 2) / Gi
-        cum += Qi * (0.5 * (zb ** 2 - za ** 2) - z0 * (z - za))
+        cum += Qi * (0.5 * (zb ** 2 - za ** 2) - z0 * (zb - za))
 
     S_exact = (D_eff ** 2) / U_sh
     Q_iso = np.array([[1.0, nu, 0.0], [nu, 1.0, 0.0], [0.0, 0.0, 0.5 * (1.0 - nu)]], dtype=float)
