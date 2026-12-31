@@ -354,9 +354,10 @@ def _recover_face_stresses(
     R: float,
 ) -> dict:
     """
-    Recover top-face (z=+h/2) and bottom-face (z=-h/2) stresses at 2x2 Barlow Gauss points.
-    Returns both full-plate maxima, clean (2h-corner-excluded) maxima, and near-rim maxima.
+    Recover top-face (z=+h/2) and bottom-face (z=-h/2) stresses via 2x2 Barlow Gauss points
+    extrapolated to Q8 nodes and nodally averaged (matching ANSYS SHELL281 nodal recovery).
     """
+    n_nodes = nodes.shape[0]
     n_elem = elems.shape[0]
     xe = nodes[elems, 0]
     ye = nodes[elems, 1]
@@ -378,11 +379,25 @@ def _recover_face_stresses(
     idx_px = np.arange(3, 40, 5)
     idx_py = np.arange(4, 40, 5)
 
-    gx_all, gy_all = [], []
-    vm_top_all, s1_top_all, vm_bot_all = [], [], []
+    # 2x2 Barlow points and bilinear extrapolation matrix T (8 nodes x 4 Gauss pts)
+    gps = _gauss_2d(2)
+    q8_nat = np.array([
+        (-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0),
+        (0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0),
+    ], dtype=np.float64)
+    s3 = math.sqrt(3.0)
+    T_extrap = np.zeros((8, 4), dtype=np.float64)
+    for g_idx, (xg, eg, _) in enumerate(gps):
+        sg_x = 1.0 if xg > 0.0 else -1.0
+        sg_e = 1.0 if eg > 0.0 else -1.0
+        for a_idx, (xa, ea) in enumerate(q8_nat):
+            T_extrap[a_idx, g_idx] = 0.25 * (1.0 + s3 * sg_x * xa) * (1.0 + s3 * sg_e * ea)
 
-    for xi, eta, _ in _gauss_2d(2):
-        N, dN_dxi, dN_deta = _q8_shape(xi, eta)
+    sig_top_gp = np.zeros((n_elem, 4, 3), dtype=np.float64)
+    sig_bot_gp = np.zeros((n_elem, 4, 3), dtype=np.float64)
+
+    for g_idx, (xi, eta, _) in enumerate(gps):
+        _, dN_dxi, dN_deta = _q8_shape(xi, eta)
         J11 = xe @ dN_dxi
         J12 = ye @ dN_dxi
         J21 = xe @ dN_deta
@@ -391,8 +406,6 @@ def _recover_face_stresses(
         dN_dx = (J22[:, None] * dN_dxi[None, :] - J12[:, None] * dN_deta[None, :]) * inv_det[:, None]
         dN_dy = (-J21[:, None] * dN_dxi[None, :] + J11[:, None] * dN_deta[None, :]) * inv_det[:, None]
 
-        gx = xe @ N
-        gy = ye @ N
         u_e = ue[:, idx_u]
         v_e = ue[:, idx_v]
         px_e = ue[:, idx_px]
@@ -402,38 +415,47 @@ def _recover_face_stresses(
             np.sum(dN_dx * u_e, axis=1),
             np.sum(dN_dy * v_e, axis=1),
             np.sum(dN_dy * u_e + dN_dx * v_e, axis=1),
-        ], axis=1)  # (E, 3)
+        ], axis=1)
         kap = np.stack([
             np.sum(dN_dx * px_e, axis=1),
             np.sum(dN_dy * py_e, axis=1),
             np.sum(dN_dy * px_e + dN_dx * py_e, axis=1),
         ], axis=1)
 
-        sig_top = (eps0 + z_top * kap) @ Q_top.T
-        sig_bot = (eps0 + z_bot * kap) @ Q_bot.T
+        sig_top_gp[:, g_idx, :] = (eps0 + z_top * kap) @ Q_top.T
+        sig_bot_gp[:, g_idx, :] = (eps0 + z_bot * kap) @ Q_bot.T
 
-        def _vm_s1(sig):
-            sx, sy, sxy = sig[:, 0], sig[:, 1], sig[:, 2]
-            vm = np.sqrt(np.maximum(sx * sx - sx * sy + sy * sy + 3.0 * sxy * sxy, 0.0))
-            s1 = 0.5 * (sx + sy) + np.sqrt((0.5 * (sx - sy)) ** 2 + sxy * sxy)
-            return vm, s1
+    # Extrapolate to element nodes: (E, 8, 3) then average onto global nodes
+    sig_top_el = np.einsum("ag,egc->eac", T_extrap, sig_top_gp)
+    sig_bot_el = np.einsum("ag,egc->eac", T_extrap, sig_bot_gp)
 
-        vt, s1t = _vm_s1(sig_top)
-        vb, _ = _vm_s1(sig_bot)
-        gx_all.append(gx); gy_all.append(gy)
-        vm_top_all.append(vt); s1_top_all.append(s1t); vm_bot_all.append(vb)
+    sig_top_node = np.zeros((n_nodes, 3), dtype=np.float64)
+    sig_bot_node = np.zeros((n_nodes, 3), dtype=np.float64)
+    cnt = np.zeros(n_nodes, dtype=np.float64)
 
-    gx = np.concatenate(gx_all)
-    gy = np.concatenate(gy_all)
-    vt = np.concatenate(vm_top_all) / 1e6  # MPa
-    s1t = np.concatenate(s1_top_all) / 1e6
-    vb = np.concatenate(vm_bot_all) / 1e6
+    flat_e = elems.ravel()
+    np.add.at(cnt, flat_e, 1.0)
+    for c in range(3):
+        np.add.at(sig_top_node[:, c], flat_e, sig_top_el[:, :, c].ravel())
+        np.add.at(sig_bot_node[:, c], flat_e, sig_bot_el[:, :, c].ravel())
 
-    # Clean 2h corner-exclusion mask matching repository V&V gauge definition
+    sig_top_node /= np.maximum(cnt[:, None], 1.0)
+    sig_bot_node /= np.maximum(cnt[:, None], 1.0)
+
+    def _vm_s1(sig):
+        sx, sy, sxy = sig[:, 0], sig[:, 1], sig[:, 2]
+        vm = np.sqrt(np.maximum(sx * sx - sx * sy + sy * sy + 3.0 * sxy * sxy, 0.0)) / 1e6
+        s1 = (0.5 * (sx + sy) + np.sqrt((0.5 * (sx - sy)) ** 2 + sxy * sxy)) / 1e6
+        return vm, s1
+
+    vt, s1t = _vm_s1(sig_top_node)
+    vb, _ = _vm_s1(sig_bot_node)
+
+    nx_c, ny_c = nodes[:, 0], nodes[:, 1]
     r_ex = min(2.0 * h, 0.15 * min(a, b))
-    clean = np.ones_like(gx, dtype=bool)
+    clean = np.ones(n_nodes, dtype=bool)
     for cx, cy in ((0.0, 0.0), (a, 0.0), (a, b), (0.0, b)):
-        clean &= (np.hypot(gx - cx, gy - cy) >= r_ex)
+        clean &= (np.hypot(nx_c - cx, ny_c - cy) >= r_ex)
     if not np.any(clean):
         clean[:] = True
 
@@ -445,8 +467,8 @@ def _recover_face_stresses(
         "bot_vm_clean_MPa": float(np.max(vb[clean])),
     }
     if R > 0.0:
-        dist_rim = np.hypot(gx - xc, gy - yc) - R
-        rim_mask = dist_rim <= max(0.25 * R, 0.5 * h)
+        dist_rim = np.hypot(nx_c - xc, ny_c - yc) - R
+        rim_mask = dist_rim <= max(0.05 * R, 1e-4)
         if np.any(rim_mask):
             out["rim_top_vm_MPa"] = float(np.max(vt[rim_mask]))
             out["rim_top_s1_MPa"] = float(max(0.0, float(np.max(s1t[rim_mask]))))

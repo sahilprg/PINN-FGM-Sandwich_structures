@@ -102,3 +102,132 @@ def build_modelC_layers(
         layers.append((z3, z4, E_c, nu_c, rho_c))
 
     return layers
+
+
+def build_modelA_layers(
+    h_m: float,
+    core_frac: float,
+    e_core_pa: float = 500.0e6,
+    nu_core: float = 0.40,
+    rho_core: float = 940.0,
+    face_mat: IsotropicMaterial = MATERIALS["Al"],
+) -> list[tuple[float, float, float, float, float]]:
+    """Build symmetric 3-layer Model A (Al / PE-Wax / Al) section in SI units."""
+    h = float(h_m)
+    cf = float(core_frac)
+    t_core = h * cf
+    t_face = 0.5 * (h - t_core)
+    z1, z2, z3, z4 = -0.5 * h, -0.5 * t_core, 0.5 * t_core, 0.5 * h
+    layers = []
+    if t_face > 1e-12:
+        layers.append((z1, z2, face_mat.E, face_mat.nu, face_mat.rho))
+    if t_core > 1e-12:
+        layers.append((z2, z3, float(e_core_pa), float(nu_core), float(rho_core)))
+    if t_face > 1e-12:
+        layers.append((z3, z4, face_mat.E, face_mat.nu, face_mat.rho))
+    return layers
+
+
+def build_modelB1_layers(
+    h_m: float,
+    core_frac: float,
+    n_grad: float,
+    e_wax_pa: float = 500.0e6,
+    n_face: int = 10,
+    nu_wax: float = 0.40,
+    rho_wax: float = 940.0,
+    face_mat: IsotropicMaterial = MATERIALS["Al"],
+) -> list[tuple[float, float, float, float, float]]:
+    """
+    Build symmetric graded Model B1 (FGM Al->PE-Wax faces, pure PE-Wax core):
+      outer surfaces z=+-h/2 are pure Al (v_wax=0); core |z|<=t_core/2 is pure PE-Wax (v_wax=1).
+    """
+    h = float(h_m)
+    cf = float(core_frac)
+    n = float(n_grad)
+    t_core = h * cf
+    t_face = 0.5 * (h - t_core)
+    layers = []
+
+    if t_face > 1e-12:
+        dz = t_face / n_face
+        for i in range(n_face):
+            za = -0.5 * h + i * dz
+            zb = za + dz
+            zm = 0.5 * (za + zb)
+            s = (zm + 0.5 * h) / t_face
+            vw = 1.0 if n <= 0.0 else (s ** n)
+            E = face_mat.E + (e_wax_pa - face_mat.E) * vw
+            nu = face_mat.nu + (nu_wax - face_mat.nu) * vw
+            rho = face_mat.rho + (rho_wax - face_mat.rho) * vw
+            layers.append((za, zb, float(E), float(nu), float(rho)))
+
+    if t_core > 1e-12:
+        layers.append((-0.5 * t_core, 0.0, float(e_wax_pa), float(nu_wax), float(rho_wax)))
+        layers.append((0.0, 0.5 * t_core, float(e_wax_pa), float(nu_wax), float(rho_wax)))
+
+    if t_face > 1e-12:
+        dz = t_face / n_face
+        for i in range(n_face):
+            za = 0.5 * t_core + i * dz
+            zb = za + dz
+            zm = 0.5 * (za + zb)
+            s = (0.5 * h - zm) / t_face
+            vw = 1.0 if n <= 0.0 else (s ** n)
+            E = face_mat.E + (e_wax_pa - face_mat.E) * vw
+            nu = face_mat.nu + (nu_wax - face_mat.nu) * vw
+            rho = face_mat.rho + (rho_wax - face_mat.rho) * vw
+            layers.append((za, zb, float(E), float(nu), float(rho)))
+
+    return layers
+
+
+def build_modelB2_layers(
+    h_m: float,
+    core_frac: float,
+    n_grad: float,
+    n_face: int = 10,
+    law: str = "voigt",
+    metal: IsotropicMaterial = MATERIALS["Al"],
+    ceramic: IsotropicMaterial = MATERIALS["Al2O3"],
+    fixed_nu: float | None = 0.30,
+) -> list[tuple[float, float, float, float, float]]:
+    """
+    Build symmetric graded Model B2 (FGM Al->Al2O3 faces, pure Al2O3 core):
+      outer surfaces z=+-h/2 are pure Al (v_c=0); core |z|<=t_core/2 is pure Al2O3 (v_c=1).
+    """
+    h = float(h_m)
+    cf = float(core_frac)
+    n = float(n_grad)
+    t_core = h * cf
+    t_face = 0.5 * (h - t_core)
+    layers = []
+
+    if t_face > 1e-12:
+        dz = t_face / n_face
+        for i in range(n_face):
+            za = -0.5 * h + i * dz
+            zb = za + dz
+            zm = 0.5 * (za + zb)
+            s = (zm + 0.5 * h) / t_face
+            vc = 1.0 if n <= 0.0 else (s ** n)
+            E, nu, rho = homogenize(vc, metal, ceramic, law=law, fixed_nu=fixed_nu)
+            layers.append((za, zb, E, nu, rho))
+
+    if t_core > 1e-12:
+        Ec, nuc, rhoc = homogenize(1.0, metal, ceramic, law=law, fixed_nu=fixed_nu)
+        layers.append((-0.5 * t_core, 0.0, Ec, nuc, rhoc))
+        layers.append((0.0, 0.5 * t_core, Ec, nuc, rhoc))
+
+    if t_face > 1e-12:
+        dz = t_face / n_face
+        for i in range(n_face):
+            za = 0.5 * t_core + i * dz
+            zb = za + dz
+            zm = 0.5 * (za + zb)
+            s = (0.5 * h - zm) / t_face
+            vc = 1.0 if n <= 0.0 else (s ** n)
+            E, nu, rho = homogenize(vc, metal, ceramic, law=law, fixed_nu=fixed_nu)
+            layers.append((za, zb, E, nu, rho))
+
+    return layers
