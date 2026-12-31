@@ -9,6 +9,8 @@ from fgmplate.fsdt_ritz import solve_ritz_fsdt
 from fgmplate.fsdt_fe import solve_fe_fsdt
 from fgmplate.layerwise import solve_layerwise_fe, auto_z_planes
 from fgmplate.solver import solve_plate, assess_shell_regime
+from fgmplate.buckling import solve_buckling_fe
+from fgmplate.dynamics import solve_modal_dynamics
 
 __all__ = [
     "MATERIALS",
@@ -28,4 +30,6 @@ __all__ = [
     "auto_z_planes",
     "solve_plate",
     "assess_shell_regime",
+    "solve_buckling_fe",
+    "solve_modal_dynamics",
 ]
