@@ -15,6 +15,7 @@ torch.set_num_threads(4)
 
 import config as _cfg
 import emulator_core as ec
+import fgmplate as _fp
 
 BASE_DIR = str(_cfg.BASE_DIR)
 FIG_DIR = str(_cfg.FIG_DIR)
@@ -272,6 +273,122 @@ class ModelCDigitalTwinEngine:
             },
         }
 
+    def confirm_with_solver(self, req: dict) -> dict:
+        """
+        Phase 2 live ANSYS-free physics verification via fgmplate.solve_plate().
+        Works for interior, boundary-caution, OOD Model C queries, and soft-core ModelA/B1/B2 plates.
+        Fails closed on NaN/Inf, invalid holes, unsupported BCs, or frozen thermal queries (dT_K > 0).
+        """
+        t0 = time.time()
+        try:
+            model = str(req.get("model", "ModelC"))
+            a_mm = float(req.get("a_mm", 100.0))
+            b_mm = float(req.get("b_mm", 100.0))
+            h_mm = float(req.get("h_mm", 5.0))
+            cf = float(req.get("core_frac", 0.60))
+            n_g = float(req.get("n_grad", 2.0))
+            d_mm = float(req.get("d_hole_mm", 20.0))
+            bc = str(req.get("BC", "SSSS"))
+            load_N = float(req.get("Load_N", 1000.0))
+            dT_K = float(req.get("dT_K", 0.0))
+            e_core_mpa = float(req.get("e_core_mpa", 500.0))
+            tier_req = str(req.get("tier", "auto"))
+            n_sector = int(req.get("n_sector", 8))
+            n_radial = int(req.get("n_radial", 6))
+        except (TypeError, ValueError) as exc:
+            return {"accepted": False, "status": "REJECTED_INPUT", "error": f"Non-numeric solver input: {exc}"}
+
+        if not ec._all_finite(a_mm, b_mm, h_mm, cf, n_g, d_mm, load_N, dT_K, e_core_mpa):
+            return {"accepted": False, "status": "REJECTED_INPUT", "error": "Non-finite solver input (NaN/Inf)."}
+        if dT_K > 1e-6:
+            return {
+                "accepted": False, "status": "THERMAL_MODULE_FROZEN",
+                "error": "Thermal solver confirmation is frozen pending Phase 6 phase-level stress localisation. Set dT_K=0.",
+            }
+        if bc not in ("SSSS", "CCCC", "SCSC", "CSCS", "CFCF", "CFFF"):
+            return {"accepted": False, "status": "REJECTED_INPUT", "error": f"Unsupported BC '{bc}'."}
+        if a_mm <= 0.0 or b_mm <= 0.0 or h_mm <= 0.0 or load_N <= 0.0:
+            return {"accepted": False, "status": "REJECTED_INPUT", "error": "Geometry (a, b, h) and Load_N must be positive."}
+        if d_mm < 0.0 or d_mm >= 0.90 * min(a_mm, b_mm):
+            return {"accepted": False, "status": "REJECTED_INPUT", "error": f"Invalid hole diameter d_hole_mm={d_mm} for ({a_mm}x{b_mm}) mm plate."}
+        if not (0.0 <= cf <= 0.95) or n_g < 0.0:
+            return {"accepted": False, "status": "REJECTED_INPUT", "error": f"Invalid layup (core_frac={cf}, n_grad={n_g})."}
+
+        a_m, b_m, h_m, d_m = a_mm * 1e-3, b_mm * 1e-3, h_mm * 1e-3, d_mm * 1e-3
+        if model == "ModelC":
+            layers = _fp.build_modelC_layers(h_m, cf, n_g, n_core=20, law="voigt", fixed_nu=0.30)
+        elif model == "ModelA":
+            layers = _fp.build_modelA_layers(h_m, cf, e_core_pa=e_core_mpa * 1e6)
+        elif model == "ModelB1":
+            layers = _fp.build_modelB1_layers(h_m, cf, n_g, e_wax_pa=e_core_mpa * 1e6, n_face=10)
+        elif model == "ModelB2":
+            layers = _fp.build_modelB2_layers(h_m, cf, n_g, n_face=10, law="voigt", fixed_nu=0.30)
+        else:
+            return {"accepted": False, "status": "REJECTED_INPUT", "error": f"Unsupported model '{model}'."}
+
+        sol = _fp.solve_plate(
+            layers, a_m, b_m, d_hole_m=d_m, bc=bc,
+            inplane_restraint="movable", load_N=load_N, load_type="uniform",
+            tier=tier_req, n_modes=4, need_stresses=True,
+            n_sector=n_sector, n_radial=n_radial,
+        )
+        elapsed_s = round(time.time() - t0, 3)
+
+        st = sol.get("stresses", {})
+        f1_s = float(sol["f1_Hz"])
+        w_um_s = float(sol["w_max_m"] * 1e6)
+        top_vm_s = float(st.get("top_vm_clean_MPa", 0.0))
+        bot_vm_s = float(st.get("bot_vm_clean_MPa", 0.0))
+        top_s1_s = float(st.get("top_s1_clean_MPa", 0.0))
+        modes_s = [round(float(m), 2) for m in sol.get("modes_Hz", [f1_s])]
+
+        # Side-by-side comparison against PGRS when querying Model C
+        pgrs_cmp = {"available": False, "reason": f"PGRS trained for ModelC only (got {model})."}
+        if model == "ModelC":
+            pred = self.predict(req)
+            if pred.get("gate", {}).get("accepted", False):
+                m_p = pred["mech"]
+                pgrs_cmp = {
+                    "available": True,
+                    "gate_accepted": True,
+                    "ood_status": pred["ood"]["status"],
+                    "pgrs_f1_Hz": m_p["f1_Hz"],
+                    "pgrs_w_um": m_p["w_um"],
+                    "delta_f1_pct": round((m_p["f1_Hz"] / f1_s - 1.0) * 100.0, 3),
+                    "delta_w_pct": round((m_p["w_um"] / max(w_um_s, 1e-12) - 1.0) * 100.0, 3),
+                    "inside_f1_lcb95": bool(f1_s >= m_p["f1_lcb95"]),
+                    "inside_w_ucb95": bool(w_um_s <= m_p["w_ucb95"]),
+                    "inside_al_ucb95": bool(bot_vm_s <= pred["face_screening"]["Al_bot_vm_ucb95_MPa"]),
+                    "inside_cer_s1_ucb95": bool(top_s1_s <= m_p["s1_cer_ucb95"]),
+                }
+            else:
+                pgrs_cmp = {
+                    "available": False,
+                    "gate_accepted": False,
+                    "fallback_mode": "OOD_SOLVER_FALLBACK",
+                    "violations": pred.get("gate", {}).get("violations", []),
+                }
+
+        return {
+            "accepted": True,
+            "status": "SOLVER_CONFIRMED",
+            "model": model,
+            "tier": sol["tier"],
+            "regime": sol.get("regime", {}),
+            "elapsed_s": elapsed_s,
+            "n_elems": sol.get("n_elems"),
+            "n_nodes": sol.get("n_nodes"),
+            "solver": {
+                "f1_Hz": round(f1_s, 2),
+                "modes_Hz": modes_s,
+                "w_um": round(w_um_s, 3),
+                "top_vm_clean_MPa": round(top_vm_s, 2),
+                "bot_vm_clean_MPa": round(bot_vm_s, 2),
+                "top_s1_clean_MPa": round(top_s1_s, 2),
+            },
+            "pgrs_comparison": pgrs_cmp,
+        }
+
     def inverse_design(self, req: dict) -> dict:
         """
         Mechanical-only PGRS inverse screening (honors caller Load_N; thermal frozen until Phase 6).
@@ -364,9 +481,48 @@ class ModelCDigitalTwinEngine:
             failed.append(f"pred_f1={pred_f1:.1f} Hz outside +/-5% of target {target_f1:.1f} Hz")
 
         is_feasible = len(failed) == 0
+        confirm_solver = bool(req.get("confirm_solver", True))
+        solver_conf = None
+        status_out = "SCREENED_CANDIDATE_REQUIRES_SOLVER_CONFIRMATION" if is_feasible else "INFEASIBLE_CANDIDATE"
+
+        if is_feasible and confirm_solver:
+            conf_res = self.confirm_with_solver({
+                "model": "ModelC", "a_mm": a_mm, "b_mm": b_mm,
+                "h_mm": h_opt, "core_frac": cf_opt, "n_grad": n_opt,
+                "d_hole_mm": d_mm, "BC": bc, "Load_N": load_N, "dT_K": 0.0,
+                "n_sector": 8, "n_radial": 6,
+            })
+            if conf_res.get("accepted"):
+                sv = conf_res["solver"]
+                s_failed = []
+                if abs(sv["f1_Hz"] - target_f1) / max(target_f1, 1.0) > 0.05:
+                    s_failed.append(f"solver_f1={sv['f1_Hz']:.1f} Hz outside +/-5% of target {target_f1:.1f} Hz")
+                if sv["bot_vm_clean_MPa"] > max_al_MPa:
+                    s_failed.append(f"solver_Al_bot_vm={sv['bot_vm_clean_MPa']:.2f} MPa > {max_al_MPa:.1f} MPa")
+                if sv["top_s1_clean_MPa"] > max_cer_s1_MPa:
+                    s_failed.append(f"solver_Cer_s1={sv['top_s1_clean_MPa']:.2f} MPa > {max_cer_s1_MPa:.1f} MPa")
+
+                passed_solver = len(s_failed) == 0
+                if not passed_solver:
+                    failed.extend(s_failed)
+                    is_feasible = False
+                status_out = "SOLVER_CONFIRMED" if passed_solver else "SOLVER_REJECTED_CONSTRAINT"
+                solver_conf = {
+                    "passed": passed_solver,
+                    "tier": conf_res["tier"],
+                    "elapsed_s": conf_res["elapsed_s"],
+                    "f1_Hz": sv["f1_Hz"],
+                    "modes_Hz": sv["modes_Hz"],
+                    "w_um": sv["w_um"],
+                    "bot_vm_clean_MPa": sv["bot_vm_clean_MPa"],
+                    "top_vm_clean_MPa": sv["top_vm_clean_MPa"],
+                    "top_s1_clean_MPa": sv["top_s1_clean_MPa"],
+                    "delta_f1_pct": round((pred_f1 / sv["f1_Hz"] - 1.0) * 100.0, 3),
+                }
+
         return {
             "accepted": is_feasible,
-            "status": "SCREENED_CANDIDATE_REQUIRES_SOLVER_CONFIRMATION" if is_feasible else "INFEASIBLE_CANDIDATE",
+            "status": status_out,
             "failed_constraints": failed,
             "elapsed_s": round(time.time() - t0, 2),
             "h_mm": round(h_opt, 3), "core_frac": round(cf_opt, 3), "n_grad": round(n_opt, 3),
@@ -376,6 +532,7 @@ class ModelCDigitalTwinEngine:
             "Al_bot_vm_ucb95_MPa": round(al_ub_v, 2),
             "Cer_s1_ucb95_MPa": round(s1_ub_v, 2),
             "gate": gate_opt,
+            "solver_confirmation": solver_conf,
         }
 
     def verified_summary(self) -> dict:
@@ -383,6 +540,7 @@ class ModelCDigitalTwinEngine:
         return {
             "load_time_s": round(self.load_time_s, 2),
             "phases": [
+                {"phase": "Phase 1-2", "title": "ANSYS-Free fgmplate Solver + Live Loop", "headline": "Tier 0 exact-3D, Tier 1a Ritz/Q8 FE (<=0.13% vs 360 Model C, 1,440 verified), Tier 1b Layerwise (<=0.44% soft-core) wired into /api/confirm & inverse design"},
                 {"phase": "Phases U2-U5", "title": "ASME V&V 10 Foundation", "headline": "3D soft-core boundary, 4-corner GCI, clean 2h stresses, convective k(T)"},
                 {"phase": "Phase U7",     "title": "3D Interlaminar & Cut-Outs", "headline": "Model C passes 7/7 3D checks; porous Navier +0.18%, Kirsch +0.24%"},
                 {"phase": "Phase U8",     "title": "Clean CV, B2 Fix & OOD AL", "headline": "Model B2 stress 11.6->7.7%; +12 AL cuts OOD f1 4.03->1.90% (93.3% cov)"},
@@ -478,7 +636,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
       <div class="ctrl"><label>Min Buckling SF &lambda;<sub>cr</sub></label><input type="number" id="inv_sf" value="5.0" min="2.0" max="12.0" step="0.5"></div>
     </div>
     <button class="btn btn-alt" id="invBtn" onclick="runInverse()">Optimize Min-Mass Plate &amp; Apply</button>
-    <div id="invOut" class="note"></div>
+    <button id="confirmBtn" onclick="confirmWithSolver()" style="margin-top:8px;width:100%;padding:8px;border:none;border-radius:6px;background:#0284c7;color:#fff;font-weight:600;cursor:pointer;">Confirm Current Plate with fgmplate Solver (~0.6s)</button>
+      <div id="solverOut" style="margin-top:6px;font-size:11.5px;color:#38bdf8;line-height:1.4;"></div>
+      <div id="invOut" class="note"></div>
   </div>
 
   <div>
@@ -642,6 +802,27 @@ async function updateTwin() {
   drawDualProfile("cProf", d.profile.z_mm, d.profile.E_GPa, d.profile.T_K);
 }
 
+async function confirmWithSolver() {
+  const btn = document.getElementById("confirmBtn"), out = document.getElementById("solverOut");
+  btn.disabled = true; out.textContent = "Running ANSYS-free fgmplate Q8 SRI solver...";
+  const cfg = readCfg();
+  cfg.dT_K = 0.0;
+  const res = await fetch("/api/confirm", {
+    method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(cfg)
+  });
+  const r = await res.json();
+  if (!r.accepted) {
+    out.textContent = `[${r.status}] ${r.error}`;
+  } else {
+    const s = r.solver, cmp = r.pgrs_comparison;
+    const cmpTxt = cmp.available
+      ? `PGRS err: f1=${cmp.delta_f1_pct > 0 ? "+" : ""}${cmp.delta_f1_pct}%, w=${cmp.delta_w_pct > 0 ? "+" : ""}${cmp.delta_w_pct}% | In 95% bounds: f1=${cmp.inside_f1_lcb95}, w=${cmp.inside_w_ucb95}`
+      : `OOD Solver Fallback (PGRS gate rejected)`;
+    out.textContent = `[${r.tier} | ${r.elapsed_s}s] Modes=[${s.modes_Hz.join(", ")}] Hz | w=${s.w_um} um | Al=${s.bot_vm_clean_MPa} MPa, Cer_s1=${s.top_s1_clean_MPa} MPa | ${cmpTxt}`;
+  }
+  btn.disabled = false;
+}
+
 async function runInverse() {
   const btn = document.getElementById("invBtn"), out = document.getElementById("invOut");
   btn.disabled = true; out.textContent = "Optimizing through coupled PINNs...";
@@ -659,7 +840,8 @@ async function runInverse() {
     document.getElementById("core_frac").value = r.core_frac;
     document.getElementById("n_grad").value = r.n_grad;
   }
-  out.textContent = r.error ? `[${r.status}] ${r.error}` : `[${r.status}] ${r.elapsed_s}s: h=${r.h_mm}mm, cf=${r.core_frac}, n=${r.n_grad} | Load=${r.Load_N}N | f1=${r.pred_f1_Hz}Hz | Al_ub=${r.Al_bot_vm_ucb95_MPa}MPa`;
+  const sc = r.solver_confirmation ? ` | fgmplate f1=${r.solver_confirmation.f1_Hz}Hz (d=${r.solver_confirmation.delta_f1_pct}%)` : "";
+  out.textContent = r.error ? `[${r.status}] ${r.error}` : `[${r.status}] ${r.elapsed_s}s: h=${r.h_mm}mm, cf=${r.core_frac}, n=${r.n_grad} | Load=${r.Load_N}N | PGRS f1=${r.pred_f1_Hz}Hz${sc}`;
   btn.disabled = false;
   updateTwin();
 }
@@ -719,6 +901,8 @@ def make_handler(engine: ModelCDigitalTwinEngine):
                 self._send_json(engine.predict(payload))
             elif path == "/api/inverse":
                 self._send_json(engine.inverse_design(payload))
+            elif path == "/api/confirm":
+                self._send_json(engine.confirm_with_solver(payload))
             else:
                 self.send_error(404)
 
@@ -748,7 +932,12 @@ def run_self_test(engine=None):
     print("  [Thermal Freeze  ] Refused thermal inverse design cleanly (D5).")
     r_inv = engine.inverse_design({"target_f1_Hz": 4000.0, "d_hole_mm": 20.0, "BC": "SSSS", "a_mm": 100.0, "b_mm": 100.0, "Load_N": 1500.0, "dT_K": 0.0})
     assert r_inv["accepted"] and r_inv["Load_N"] == 1500.0, f"Mechanical inverse failed: {r_inv}"
-    print(f"  [Mech Inverse    ] {r_inv['status']} in {r_inv['elapsed_s']:.2f} s -> h={r_inv['h_mm']} mm, cf={r_inv['core_frac']}, n={r_inv['n_grad']} | Load={r_inv['Load_N']:.0f} N | f1={r_inv['pred_f1_Hz']} Hz")
+    assert r_inv["status"] == "SOLVER_CONFIRMED" and r_inv["solver_confirmation"]["passed"], f"Solver confirmation failed: {r_inv}"
+    sc = r_inv["solver_confirmation"]
+    print(f"  [Mech Inverse    ] {r_inv['status']} in {r_inv['elapsed_s']:.2f} s -> h={r_inv['h_mm']} mm, cf={r_inv['core_frac']}, n={r_inv['n_grad']} | PGRS f1={r_inv['pred_f1_Hz']} Hz | fgmplate f1={sc['f1_Hz']} Hz ({sc['delta_f1_pct']:+.2f}%)")
+    r_conf = engine.confirm_with_solver({"a_mm": 100.0, "b_mm": 100.0, "h_mm": 2.5, "core_frac": 0.60, "n_grad": 2.0, "d_hole_mm": 45.0, "BC": "CCCC", "Load_N": 500.0, "dT_K": 0.0})
+    assert r_conf["accepted"] and r_conf["pgrs_comparison"].get("fallback_mode") == "OOD_SOLVER_FALLBACK"
+    print(f"  [OOD Solver Fall ] {r_conf['tier']} in {r_conf['elapsed_s']:.2f} s -> f1={r_conf['solver']['f1_Hz']} Hz, w={r_conf['solver']['w_um']} um (PGRS gate bypassed safely)")
     s = engine.verified_summary()
     print(f"  [Verified Ledger ] {len(s['phases'])} audited phases | {len(s['figures'])} figures in paper_figures/")
     print("Self-test PASSED cleanly (100% ANSYS-free, weights_only=True).")
