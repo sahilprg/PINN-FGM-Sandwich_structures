@@ -914,9 +914,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
     <div class="ctrl"><label>Thermal Heating Mode</label>
       <select id="Mode"><option value="gradient" selected>1D Conduction Barrier Gradient</option><option value="uniform">Uniform Thermal Rise</option></select>
     </div>
-    <div class="ctrl"><label>Temperature Rise &Delta;T (K) <span id="v_dt">200</span></label><input type="range" id="dT_K" min="0" max="450" step="5" value="200"></div>
+    <div class="ctrl"><label>Temperature Rise &Delta;T (K) <span id="v_dt">0</span></label><input type="range" id="dT_K" min="0" max="450" step="5" value="0"></div>
     <div class="ctrl"><label>Convection h<sub>conv</sub> (W/m&sup2;K) <span id="v_hc">1000</span></label><input type="range" id="h_conv_Wm2K" min="200" max="4000" step="50" value="1000"></div>
     <div class="ctrl"><label>Thermal Edge Restraint</label><select id="inplane_restraint"><option value="immovable" selected>Immovable (SSSS-I)</option><option value="movable">Movable (SSSS-M)</option></select></div>
+    <div class="ctrl"><label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="updated_buckling" style="width:auto;margin:0;"> Fixed-Point T-Updated Buckling (&Delta;T<sub>cr</sub>)</label></div>
 
     <hr>
     <h2>3. Live Gradient Inverse Design</h2>
@@ -1099,10 +1100,14 @@ async function confirmWithSolver() {
   const btn = document.getElementById("confirmBtn"), out = document.getElementById("solverOut");
   btn.disabled = true;
   const cfg = readCfg();
+  const updBuck = Boolean(document.getElementById("updated_buckling") && document.getElementById("updated_buckling").checked);
   out.textContent = cfg.dT_K > 0
-    ? "Running ANSYS-free fgmplate nonlinear k(T) thermomechanical FE + Mori-Tanaka phase SF..."
+    ? (updBuck
+        ? "Running ANSYS-free fgmplate nonlinear k(T) FE + fixed-point T-updated buckling + Mori-Tanaka phase SF..."
+        : "Running ANSYS-free fgmplate nonlinear k(T) thermomechanical FE + Mori-Tanaka phase SF...")
     : "Running ANSYS-free fgmplate solver (modal + buckling + 8-mode dynamics)...";
   cfg.thermal_mode = (cfg.Mode || "convective").toLowerCase();
+  cfg.updated_buckling = updBuck;
   cfg.include_buckling = true;
   cfg.include_dynamics = true;
   const res = await fetch("/api/confirm", {
@@ -1114,12 +1119,18 @@ async function confirmWithSolver() {
   } else if (r.thermo && r.thermo.available) {
     const th = r.thermo, mt = th.phase_mt, s = r.solver;
     const sfFlag = th.phase_sf_ok ? "PHASE SF OK" : "PHASE SF VIOLATION";
-    const dTcrTxt = th.dT_cr_implied_K === null ? "No edge buckling" : `dT_cr=${th.dT_cr_implied_K} K (lam=${th.lam_buck})`;
+    const hasUpd = (th.dT_cr_updated_K !== null && th.dT_cr_updated_K !== undefined);
+    const dTcrVal = hasUpd ? th.dT_cr_updated_K : th.dT_cr_implied_K;
+    const dTcrTxt = th.dT_cr_implied_K === null
+      ? "No edge buckling"
+      : (hasUpd
+          ? `dT_cr(upd)=${th.dT_cr_updated_K} K (lin=${th.dT_cr_implied_K} K, lam=${th.lam_buck})`
+          : `dT_cr=${th.dT_cr_implied_K} K (lam=${th.lam_buck})`);
     out.textContent = `[${r.tier} | ${r.elapsed_s}s | ${sfFlag}] f1(T)=${th.f1_T_Hz} Hz (cold ${th.f1_cold_Hz} Hz) | w=${th.w_th_signed_um} um | ${dTcrTxt} | T_Al_max=${th.T_Al_max_K} K | Al_face_SF=${th.Al_face_SF} | MT_Core_Al_SF=${mt.min_SF_Al_matrix} (vc=${mt.governing_Al.vc}) | MT_Cer_SF=${mt.min_SF_Cer_tens}`;
 
-    document.getElementById("k_th").textContent = `${th.f1_T_Hz.toFixed(0)} Hz | ${th.dT_cr_implied_K === null ? "Movable" : "dTcr " + th.dT_cr_implied_K.toFixed(0) + " K"}`;
+    document.getElementById("k_th").textContent = `${th.f1_T_Hz.toFixed(0)} Hz | ${dTcrVal === null ? "Movable" : (hasUpd ? "dTcr(upd) " : "dTcr ") + dTcrVal.toFixed(1) + " K"}`;
     document.getElementById("k_th_ci").textContent = `Bowing: ${th.w_th_signed_um.toFixed(1)} um | MT Al SF: ${mt.min_SF_Al_matrix.toFixed(2)} (${sfFlag})`;
-    document.getElementById("thNote").textContent = `Live fgmplate thermomechanical FE (${th.thermal_mode}, ${th.inplane_restraint}, h_conv=${th.h_conv_Wm2K} W/m2K) — Mori-Tanaka core Al SF=${mt.min_SF_Al_matrix} vs face SF=${th.Al_face_SF}.`;
+    document.getElementById("thNote").textContent = `Live fgmplate thermomechanical FE (${th.thermal_mode}, ${th.inplane_restraint}, h_conv=${th.h_conv_Wm2K} W/m2K${hasUpd ? ", fixed-point T-updated dT_cr=" + th.dT_cr_updated_K + " K" : ""}) — Mori-Tanaka core Al SF=${mt.min_SF_Al_matrix} vs face SF=${th.Al_face_SF}.`;
 
     if (th.dT_grid && th.dT_grid.length) {
       drawLineChart("cThermo", [{x:th.dT_grid, y:th.f1_curve, color:"#10b981", width:2.4}], {
