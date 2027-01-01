@@ -30,6 +30,33 @@ python run_all_tests.py                     # all PyMAPDL-free verification suit
 python 46_digital_twin_app.py               # opens http://127.0.0.1:8050
 ```
 
+## Editing the report: main.tex -> main.pdf + main.docx, live
+
+`main.tex` is the only file you edit. Every save regenerates **both** `main.pdf` and `main.docx` (editable Word, native
+equations, same numbering as the PDF) in the repository folder. The direction is one-way: text typed into `main.docx`
+is overwritten on the next build, so make changes in `main.tex` (or copy review comments back into it).
+
+**In VS Code**
+1. Install the recommended extensions when prompted (`.vscode/extensions.json`): LaTeX Workshop and Office Viewer.
+2. Open the folder. VS Code asks once whether to allow automatic tasks; choose **Allow**. The task
+   *Report: live PDF + Word* then starts in its own terminal every time you open the folder
+   (or start it yourself: Terminal -> Run Task).
+3. Edit `main.tex` and press Ctrl+S: LaTeX Workshop rebuilds `main.pdf` and refreshes the PDF tab (Ctrl+Alt+V opens it);
+   a few seconds later the task rewrites `main.docx`.
+
+**From a terminal only (no VS Code)**
+```powershell
+.\venv\Scripts\python.exe tools/watch_report.py --build-pdf          # rebuilds main.pdf and main.docx whenever main.tex changes
+.\venv\Scripts\python.exe tools/watch_report.py --build-pdf --once   # build both once and exit
+```
+Add `--view` to also write `main_view.docx`, whose equations are pictures that display in every viewer
+(the VS Code Office Viewer, LibreOffice, Google Docs); `main.docx` uses Microsoft Word equations, which are editable in
+Word but may show as gaps in those viewers. If `main.docx` is open in Word while it is rebuilt, Windows locks it and the
+new version is written to `main_updated.docx` instead.
+
+One-time installs: MiKTeX or TeX Live, pandoc (`winget install JohnMacFarlane.Pandoc`) and
+`.\venv\Scripts\python.exe -m pip install python-docx pypdf pillow pymupdf`.
+
 ## Key Repository Structure
 
 - `main.tex`: Audited technical manuscript synchronized with all Phase 1-5 CSVs and figures.

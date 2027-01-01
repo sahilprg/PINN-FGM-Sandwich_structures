@@ -39,3 +39,14 @@ main.synctex.gz
 !results/vv_phase_u9_audit/modelC_feasible_thermo_pinn_bundle.pt
 !results/safe_bundles/*.pt
 !results/safe_bundles/*.json
+
+# LaTeX build files and Word-export scratch
+*.aux
+*.log
+*.out
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+texput.log
+_word_build/
+_pandoc_src.tex

@@ -1,0 +1,22 @@
+{
+  // LaTeX Workshop: build main.tex with pdflatex (twice, so references are right) and show main.pdf in a tab
+  "latex-workshop.latex.recipes": [
+    { "name": "pdflatex x2", "tools": ["pdflatex", "pdflatex"] }
+  ],
+  "latex-workshop.latex.tools": [
+    {
+      "name": "pdflatex",
+      "command": "pdflatex",
+      "args": ["-synctex=1", "-interaction=nonstopmode", "-file-line-error", "%DOC%"]
+    }
+  ],
+  "latex-workshop.latex.recipe.default": "first",
+  "latex-workshop.latex.autoBuild.run": "onSave",
+  "latex-workshop.view.pdf.viewer": "tab",
+  "latex-workshop.view.pdf.zoom": "page-width",
+  "latex-workshop.synctex.afterBuild.enabled": true,
+  "latex-workshop.latex.autoClean.run": "onSucceeded",
+  "latex-workshop.latex.clean.fileTypes": ["*.aux.bak", "*.fls", "*.fdb_latexmk", "*.synctex(busy)", "texput.log"],
+  "latex-workshop.message.warning.show": false,
+  "files.exclude": { "**/_word_build": true, "**/*.synctex.gz": true }
+}
