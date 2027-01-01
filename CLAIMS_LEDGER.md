@@ -42,7 +42,7 @@ Every quantitative claim in the manuscript, README, code, and presentations must
     - Fixed-point $T$-updated thermal buckling (`solve_updated_thermal_buckling`) converges in 3 iterations to **`262.58 K`** vs. U14 ANSYS `262.69 K` (**`-0.042%`**).
     - Exact Benveniste–Levin–Mori–Tanaka thermoelastic localisation satisfies $(1-v_c)\boldsymbol{\sigma}_{\mathrm{Al}} + v_c\boldsymbol{\sigma}_{\mathrm{Cer}} = \bar{\boldsymbol{\sigma}}$ to `1e-12` and exposes core Al-matrix yield hidden by face-only checks (`2 / 25` face-safe plates in the 60-plate set fall below core `MT_Al_SF < 1.50`; baseline `SSSS-I` at `35 K` gives face `SF = 1.444` vs. core `MT_Al_SF = 1.283`).
 12. **Hybrid Emulator + Live Solver Loop (`46_digital_twin_app.py`, `tests/test_phase2_emulator_solver.py`, `run_all_tests.py`):**
-    - `46_digital_twin_app.py` combines millisecond PGRS screening with live ANSYS-free `fgmplate` confirmation (`/api/confirm`) and closed-loop `/api/inverse` (including live thermomechanical inverse design with `use_thermo_solver=True` enforcing Mori–Tanaka phase safety factors). The legacy PyTorch thermal surrogate in `predict()` remains explicitly **FROZEN (D5)**. All **56/56 PyMAPDL-free tests** pass via `python run_all_tests.py`.
+    - `46_digital_twin_app.py` combines millisecond PGRS screening with live ANSYS-free `fgmplate` confirmation (`/api/confirm`) and closed-loop `/api/inverse` (including live thermomechanical inverse design with `use_thermo_solver=True` enforcing Mori–Tanaka phase safety factors). The legacy PyTorch thermal surrogate in `predict()` remains explicitly **FROZEN (D5)**. All **60/60 PyMAPDL-free tests** pass via `python run_all_tests.py`.
 
 ---
 
@@ -56,3 +56,20 @@ Every quantitative claim in the manuscript, README, code, and presentations must
 - **"Active learning fixed OOD"** without also stating the fresh-OOD degradation (`f1: 1.59% -> 2.34%`, `w: 4.83% -> 5.88%`, `w` coverage `12/15`).
 - **"Valid for $a/h \ge 10$"** for soft-core Models A/B1 under single-rotation FSDT (soft-core panels require Tier 1b Layerwise FE).
 - **"Weibull allowable"** when computed as mean/2, or averaging MAPE across collinear top/bottom stress and strain targets.
+
+---
+
+## Revision January 2027 (independent re-verification before release)
+
+Allowed (evidence: `benchmarks/`, `results/vv_phase_p1_audit/`, `results/vv_phase_p3_audit/`, `tests/test_app_public_hardening.py`):
+- `fgmplate` Q8 FE and Ritz reproduce published homogeneous Mindlin plate frequencies (CCCC t/L = 0.1: 1.5910 / 3.0388 / 4.2624; CCCC and SSSS t/L = 0.01) within 0.02 % from a 16 x 16 mesh.
+- Buckling element: thin-plate k = 3.998 (SSSS) and 10.05-10.06 (CCCC) against classical 4.00 and 10.07.
+- The D = 20 mm hole lowers Model C uniaxial buckling by **10.6 % (SSSS) and 11.1 % (CCCC)** relative to the same plate without the hole solved with the same verified element (intact 6660.2 and 15904.7 kN/m).
+- Face stresses from `fgmplate` vs the 360-plate ANSYS archive: median 0.34 %, P95 4.7 %, max 14.2 % (regenerated `tier1a_fe_vs_ansys_modelC_360.csv`; the earlier file pre-dated Barlow recovery).
+- Layerwise element vs exact 3D on six further wax-core cases (a/h 7-30): <= 0.06 % f1, <= 0.57 % w. Automatic routing now sends every section with modulus contrast > 10 to the layerwise element below a/h = 50 (was 25).
+- Public web app: malformed/oversized requests return 400/413, out-of-range solver requests are refused before solving, solver concurrency is bounded; 60/60 PyMAPDL-free tests.
+
+Forbidden (superseded):
+- "The hole lowers buckling by 9.08 % (SSSS) / 13.18 % (CCCC)" (compared against a closed-form intact estimate with Voigt shear and no in-plane coupling).
+- Intact modal references 3226.43 / 8003.13 / 12706.60 Hz (use FSDT-S_eq 3215.6 / 7938.3 / 12547.4 Hz; exact 3D f1 = 3216.5 Hz).
+

@@ -17,6 +17,21 @@ import config as _cfg
 import emulator_core as ec
 import fgmplate as _fp
 
+# ---- Public-deployment guards (HF Spaces / Docker) ----
+MAX_BODY_BYTES = 64 * 1024
+SOLVER_SLOTS = threading.BoundedSemaphore(int(os.environ.get("FGM_SOLVER_SLOTS", "2")))
+SOLVER_QUEUE_TIMEOUT_S = float(os.environ.get("FGM_SOLVER_QUEUE_TIMEOUT_S", "60"))
+SOLVER_LIMITS = {
+    "a_b_mm": (10.0, 2000.0),      # plate edge lengths
+    "h_mm": (0.5, 100.0),
+    "min_ab_over_h": (5.0, 200.0), # FSDT/Layerwise verified range (exact-3D benchmarks a/h 4-100)
+    "aspect_max": 5.0,
+    "n_grad_max": 50.0,
+    "load_N_max": 1.0e6,
+    "dT_K_max": 600.0,
+    "n_sector": (4, 24), "n_radial": (3, 18), "n_dyn_modes": (1, 12),
+}
+
 BASE_DIR = str(_cfg.BASE_DIR)
 FIG_DIR = str(_cfg.FIG_DIR)
 
@@ -328,6 +343,21 @@ class ModelCDigitalTwinEngine:
             return {"accepted": False, "status": "REJECTED_INPUT", "error": f"Invalid layup (core_frac={cf}, n_grad={n_g})."}
         if not (0.0 < zeta < 1.0) or td_ratio <= 0.0:
             return {"accepted": False, "status": "REJECTED_INPUT", "error": f"Invalid dynamics params (zeta={zeta}, td_ratio={td_ratio})."}
+        lim = SOLVER_LIMITS
+        min_ab = min(a_mm, b_mm)
+        if not (lim["a_b_mm"][0] <= a_mm <= lim["a_b_mm"][1] and lim["a_b_mm"][0] <= b_mm <= lim["a_b_mm"][1]):
+            return {"accepted": False, "status": "REJECTED_INPUT", "error": f"Edge lengths must lie in {lim['a_b_mm']} mm."}
+        if not (lim["h_mm"][0] <= h_mm <= lim["h_mm"][1]):
+            return {"accepted": False, "status": "REJECTED_INPUT", "error": f"Thickness must lie in {lim['h_mm']} mm."}
+        if not (lim["min_ab_over_h"][0] <= min_ab / h_mm <= lim["min_ab_over_h"][1]):
+            return {"accepted": False, "status": "REJECTED_INPUT", "error": f"min(a,b)/h={min_ab / h_mm:.1f} outside solver range {lim['min_ab_over_h']}."}
+        if max(a_mm, b_mm) / min_ab > lim["aspect_max"]:
+            return {"accepted": False, "status": "REJECTED_INPUT", "error": f"Aspect ratio above {lim['aspect_max']}."}
+        if n_g > lim["n_grad_max"] or load_N > lim["load_N_max"] or dT_K > lim["dT_K_max"]:
+            return {"accepted": False, "status": "REJECTED_INPUT", "error": "n_grad, Load_N or dT_K above the supported range."}
+        if not (lim["n_sector"][0] <= n_sector <= lim["n_sector"][1] and lim["n_radial"][0] <= n_radial <= lim["n_radial"][1]
+                and lim["n_dyn_modes"][0] <= n_dyn_modes <= lim["n_dyn_modes"][1]):
+            return {"accepted": False, "status": "REJECTED_INPUT", "error": "Mesh/mode controls outside the supported range."}
 
         a_m, b_m, h_m, d_m = a_mm * 1e-3, b_mm * 1e-3, h_mm * 1e-3, d_mm * 1e-3
 
@@ -1245,19 +1275,51 @@ def make_handler(engine: ModelCDigitalTwinEngine):
             else:
                 self.send_error(404)
 
+        def log_message(self, fmt, *args):
+            if os.environ.get("FGM_QUIET_LOG", "0") != "1":
+                super().log_message(fmt, *args)
+
         def do_POST(self):
-            length = int(self.headers.get("Content-Length", "0"))
-            raw = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
-            payload = json.loads(raw)
             path = urlparse(self.path).path
-            if path == "/api/predict":
-                self._send_json(engine.predict(payload))
-            elif path == "/api/inverse":
-                self._send_json(engine.inverse_design(payload))
-            elif path == "/api/confirm":
-                self._send_json(engine.confirm_with_solver(payload))
-            else:
+            if path not in ("/api/predict", "/api/inverse", "/api/confirm"):
                 self.send_error(404)
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                length = -1
+            if length < 0 or length > MAX_BODY_BYTES:
+                self._send_json({"accepted": False, "status": "REJECTED_INPUT",
+                                 "error": f"Request body must be 0..{MAX_BODY_BYTES} bytes."}, code=413)
+                return
+            try:
+                raw = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
+                payload = json.loads(raw)
+                if not isinstance(payload, dict):
+                    raise ValueError("JSON body must be an object")
+            except (ValueError, UnicodeDecodeError) as exc:
+                self._send_json({"accepted": False, "status": "REJECTED_INPUT",
+                                 "error": f"Malformed JSON request: {exc}"}, code=400)
+                return
+            try:
+                if path == "/api/predict":
+                    self._send_json(engine.predict(payload))
+                    return
+                # Solver-backed endpoints are CPU-heavy: bound concurrency on public deployments.
+                if not SOLVER_SLOTS.acquire(timeout=SOLVER_QUEUE_TIMEOUT_S):
+                    self._send_json({"accepted": False, "status": "BUSY",
+                                     "error": "Solver is busy; please retry in a few seconds."}, code=503)
+                    return
+                try:
+                    if path == "/api/inverse":
+                        self._send_json(engine.inverse_design(payload))
+                    else:
+                        self._send_json(engine.confirm_with_solver(payload))
+                finally:
+                    SOLVER_SLOTS.release()
+            except Exception as exc:  # never drop the connection silently
+                self._send_json({"accepted": False, "status": "SERVER_ERROR",
+                                 "error": f"{type(exc).__name__}: {exc}"}, code=500)
 
     return TwinHandler
 
@@ -1310,12 +1372,15 @@ if __name__ == "__main__":
         run_self_test(engine)
         sys.exit(0)
 
-    port = 8050
-    url = f"http://127.0.0.1:{port}"
-    server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(engine))
-    print(f"=== Model C Simulation-Based Structural Design Emulator Running at {url} ===")
+    # Local default: 127.0.0.1:8050 + open browser. Cloud (Docker / Hugging Face Spaces): set HOST=0.0.0.0 and PORT.
+    host = os.environ.get("HOST", "127.0.0.1")
+    port = int(os.environ.get("PORT", "8050"))
+    url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '') else host}:{port}"
+    server = ThreadingHTTPServer((host, port), make_handler(engine))
+    print(f"=== Model C Simulation-Based Structural Design Emulator Running at {url} (bind {host}:{port}) ===")
     print("Press Ctrl+C in this terminal to stop the server.")
-    threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    if "--no-browser" not in sys.argv and os.environ.get("FGM_NO_BROWSER", "0") != "1" and host in ("127.0.0.1", "localhost"):
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -3,7 +3,7 @@ Single-command 100% ANSYS-free verification runner for the FGM Sandwich Plate
 Physics Suite (fgmplate/) and Simulation-Based Structural Design Emulator (46_digital_twin_app.py).
 
 Usage:
-    python run_all_tests.py           # Full verification: make_bundles.py + all 56 tests
+    python run_all_tests.py           # Full verification: make_bundles.py + all 60 tests
     python run_all_tests.py --quick   # Fast smoke check (~35 s): bundles + invariants + Phase 3/4
 """
 import argparse
@@ -22,6 +22,7 @@ FULL_STAGES = [
     ("Exact 3D Elasticity Benchmarks (6 tests)", [PY, "-m", "unittest", "tests/test_exact_3d_benchmarks.py", "-v"]),
     ("fgmplate Physics Suite P1-P4 (14 tests)", [PY, "-m", "unittest", "discover", "-s", "tests", "-p", "test_fgmplate_*.py", "-v"]),
     ("Hybrid Emulator & Live HTTP API (8 tests)", [PY, "-m", "unittest", "tests/test_phase2_emulator_solver.py", "-v"]),
+    ("Public Web-App Hardening (4 tests)", [PY, "-m", "unittest", "tests/test_app_public_hardening.py", "-v"]),
 ]
 
 QUICK_STAGES = [
@@ -39,7 +40,7 @@ def main() -> int:
     args = parser.parse_args()
 
     stages = QUICK_STAGES if args.quick else FULL_STAGES
-    mode_lbl = "QUICK SMOKE" if args.quick else "FULL SUITE (56 TESTS + BUNDLE SELF-TEST)"
+    mode_lbl = "QUICK SMOKE" if args.quick else "FULL SUITE (60 TESTS + BUNDLE SELF-TEST)"
     print(f"=== FGMPLATE & EMULATOR PYMAPDL-FREE VERIFICATION: {mode_lbl} ===\n")
 
     t_all = time.time()

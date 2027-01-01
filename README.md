@@ -1,32 +1,33 @@
-# Physics-Informed Digital Twin for Asymmetric Perforated FGM Sandwich Plates
+# FGM Sandwich Plates: ANSYS-Free Solver, Physics-Guided Surrogate and Live Design Emulator
 
-Automated ANSYS Mechanical APDL (`SHELL281` & 3D `SOLID186`) benchmarking paired with **Mindlin-prior residual surrogates**, **calibrated split-conformal UQ**, **zero-data Variational Deep Energy Method (DEM) PINNs**, and a **real-time interactive Digital Twin** for perforated Al / FGM-core / Al2O3 sandwich plates (Model C).
+B.Tech project, Sahil Pazare (123ME0020), Dept. of Mechanical Engineering, IIITDM Kurnool. Supervisor: Dr. Pawan Kumar.
 
-> **Linear-Elastic Benchmark Scope:** All static, modal, linear-buckling, thermomechanical, and von Karman large-deflection solves assume linear-elastic, intact constituent behaviour. Nominal stresses at elastic buckling (~1.19 GPa on stocky a/h = 20 plates), high-temperature sweeps (1.8-5.0 GPa, elastic dT_cr > 933 K Al melting point), and deep large deflection (7-11 GPa at w/h ~ 1) represent elastic bifurcation/geometric verification benchmarks rather than survivable service loads. Practical inverse design (`45`, `46`) enforces explicit elastic strength limits and sub-melting aluminium temperatures (T_Al_max <= 400 K << 933 K).
+Fast, verified analysis of perforated functionally graded sandwich plates (Al / graded core / Al2O3, "Model C", plus the
+wax-core Models A, B1 and the symmetric Model B2): static bending, free vibration, linear buckling, forced response and
+coupled thermomechanics, **without ANSYS at run time**.
 
-## Audited Phase 1-5 Results Summary
+## What is verified (and what is not)
 
-| Phase | Script(s) | Method & Honest Framing | Live ANSYS Verification Highlights |
-| :--- | :--- | :--- | :--- |
-| **Phase 1.1** | `37`, `37b` | 3D 20-node `SOLID186` shell-validity audit | `f1`: **+0.04%** (SSSS) / **+0.33%** (CCCC) vs. `SHELL281`; max `|sigma_zz|/sigma_eqv = 1.97%` |
-| **Phase 1.2** | `31`, `33`, `34`, `38` | `RESVEC,ON` MSUP FRF, Modal-Param ID & Zero-Data Hard-IC ODE-PINNs | DP static truncation fixed (**+0.06%**); Mode 6 resolved (`16,037 Hz`, `18.46 um`); Modal-Param ID `0.045%`/`0.306%` unseen `zeta=2%` MAPE; zero-data ODE-PINN `R^2 = 0.9937-0.9965` (`DLF err <= 0.39%`) |
-| **Phase 1.3** | `39` | Controlled ablation & 5-seed split-conformal UQ | **Honest ablation:** Mindlin prior drives the gain (`3.43%` prior-only vs. `3.46%` + soft losses vs. `7.66%` fair Plain ANN on 288 static-modal plates; `1.49%` vs. `1.93%` vs. `3.61%` on 192 buckling plates). Split-conformal 95% coverage: **96.7%** aggregate (`88.9%` on `f1`, `94.4%` on `w`, `100%` stresses/strain); **3.05x** OOD separation |
-| **Phase 2.1** | `40` | Zero-data `D4`-symmetric Variational DEM-PINN (`M_nn=M_nt=Q_n=0`) | **0% FEA data:** SSSS `w -0.028%`, `f1 +0.025%`, `s_top +0.286%` (`R^2 >= 0.99975`), `|s_rr|/|s_tt| = 0.24%`, 4-fold sym `3.55e-14 MPa`; CCCC `f1 +0.460%`, `|s_rr|/|s_tt| = 0.46%`; same-plate Fig 28(b) |
-| **Phase 2.2** | `41` | Zero-data DEM on arbitrary cutouts (Kirchhoff-compatible `M_nn=0`) | **0% FEA data:** 30 deg ellipse (`f1 +0.18%`, `s_top -5.19%`), off-centre hole (`f1 +0.08%`, `s_top +0.29%`), twin holes (`f1 -0.08%`, `s_top +5.06%`); `w R^2 >= 0.99994` |
-| **Phase 3.1** | `42` | Zero-data 4-field Lame-enriched Thermo-DEM (28-layer Touloukian) | Prestressed `f1(dT)` within **+0.03% to +0.73%** (SSSS uniform) & **+0.00% to +0.24%** (SSSS gradient, 2D `R^2 = 0.99973`); `dT_cr +0.33%` |
-| **Phase 3.2** | `43` | 96-plate Parametric Thermo-PINN (20 unseen plates) | `f1(dT) 1.97%` (`R^2 = 0.9968`), `dT_cr 3.44%` (`R^2 = 0.9968`), exact `0.00 um` intact CCCC bowing & `16.58%` MAPE (`R^2 = 0.9615`) on bowed plates (2.22x-3.48x better mean MAPE than Plain ANN; at N=76 ANN has slightly higher `s_top R^2` `0.868` vs. `0.858` while PINN wins MAPE `16.77%` vs. `19.62%`) |
-| **Phase 4** | `44` | Zero-data 4-field von Karman nonlinear DEM vs. `NLGEOM,ON` | **0% FEA data** up to `w/h ~ 1.0`: 2D `R^2 >= 0.9983` across 20 `+/-Z` steps; captures **+58.33%** ANSYS (`+55.74%` DEM) asymmetric load-direction deflection |
-| **Phase 5.1** | `45` | Physical-constraint UQ Pareto & closed-loop inverse design | `1,495 plates/s`; enforces `T_Al_max <= 400 K`, elastic strength & buckling SF >= 4-5; 4000 Hz inverse hit verified live in ANSYS at **3975.8 Hz (-0.60%)**, `5/5` inside 95% CI, `4/4` UQ-Safe (conservative `11.7-13.0%` `dT_cr` margin) |
-| **Phase 5.2** | `46` | Real-time local web Digital Twin (`http://127.0.0.1:8050`) | Loads all 3 PyTorch bundles in `0.02 s`; **15.2 ms** inference latency; live split-conformal OOD gauge + `0.46 s` in-browser inverse design |
+| Claim | Evidence |
+| :--- | :--- |
+| Independent exact 3D elasticity solver reproduces published 3D results (Srinivas 1970; Li, Iu & Kou 2008; Brischetto 2009; Nguyen et al. 2014) within 0.04-0.15 % | `benchmarks/`, `tests/test_exact_3d_benchmarks.py` |
+| All 7 intact simply supported Model C ANSYS labels agree with exact 3D within 0.24 %; SHELL281 = FSDT with energy-consistent shear (<= 0.01 %) | `benchmarks/repo_intact_SSSS_labels_vs_exact3D.csv` |
+| In-house Q8 FE (`fgmplate/fsdt_fe.py`) reproduces the published Mindlin CCCC/SSSS plate frequencies (<= 0.02 %), the 0.5 mm ANSYS 6-BC baseline (f1 <= 0.045 %, w <= 0.10 %) and the 360-plate Model C ANSYS archive (f1 <= 0.13 %, w <= 0.27 %; face stresses median 0.34 %, P95 4.7 %) | `results/vv_phase_p1_audit/` |
+| Layerwise FE (`fgmplate/layerwise.py`) matches exact 3D for soft wax cores where FSDT fails (<= 0.06 % f1, <= 0.57 % w, vs FSDT errors up to -30 % / +108 %) | `results/vv_phase_p1_audit/tier1b_layerwise_vs_exact3d.csv` |
+| Linear buckling reproduces classical thin-plate values (k = 4.00 SSSS, 10.07 CCCC) and the 8 ANSYS 0.5 mm modes within 0.38 % | `results/vv_phase_p3_audit/` |
+| Surrogate on a frozen, disjoint split (214 train / 73 calibration / 73 blind): f1 MAPE 0.73 %, w 2.23 %, Al face stress 4.61 %, ceramic sigma1 12.55 %; one-sided 95 % coverage 95.9-98.6 % | `results/vv_phase_p0_audit/frozen_conformal_blind_eval.csv` |
 
-## Quick Start (Interactive Digital Twin)
+**Not claimed:** physical (experimental) validation, certification, or thermal safety factors from the legacy surrogate
+(frozen). "Digital twin" in the file name is historical: the app has no live sensor feed, so it is a
+*simulation-based design emulator*. Wax-core labels from ANSYS SHELL281 below a/h of about 50 carry shell model-form error;
+the solver routes those sections to the layerwise element. Full list: `CLAIMS_LEDGER.md`.
 
-```powershell
-# 1. Verify all 3 PyTorch bundles, OOD gauge & inverse API
-.\venv\Scripts\python.exe 46_digital_twin_app.py --self-test
+## Quick start (local, no ANSYS)
 
-# 2. Launch the browser Digital Twin at http://127.0.0.1:8050
-.\venv\Scripts\python.exe 46_digital_twin_app.py
+```bash
+pip install -r requirements-inference.txt   # CPU PyTorch + NumPy/SciPy (Windows, macOS, Linux)
+python run_all_tests.py                     # all PyMAPDL-free verification suites
+python 46_digital_twin_app.py               # opens http://127.0.0.1:8050
 ```
 
 ## Key Repository Structure
@@ -51,14 +52,6 @@ Following a critical V&V audit of physical realism, soft-core shell validity, st
 | **U4 (Physical Realism)** | `49_vv_strength_buckling_nonlinear_thermal.py` (`fig39`) | Strength-vs-buckling crossover (uniaxial `a/h=80`, biaxial `a/h=60`), admissible `a/h=80` von Karman +/-Z asymmetry (`-37.0%` `SSSS-I` vs. `-0.1%` `SSSS-M`), convective $k(T)$ thermal feasibility (`50 K` elastic, `>=100 K` Al yield), and `30 deg` ellipse tip mesh sensitivity (`+11.8%` at `0.4 mm`). |
 | **U5 (Physical Inverse)** | `50_vv_physical_inverse_design.py` (`fig40`), `make_bundles.py` | 5-fold $\Delta T_{\mathrm{cr}}$ OOF MAPE `5.66%` (`+1.54%` mean bias). Screened 6,000 strict-interior panels under combined `1000 N` + `50 K` convective (`h=1000 W/m^2K`): `5/5` live ANSYS picks pass inside 95% CI (`f1` within `+/-0.53%`) and within constituent limits (`Al = 230-269/275 MPa`, `T_Al = 346-347 K`). |
 
-### ANSYS-Free Quickstart (`v2.0-ansys-free-emulator`)
-```bash
-pip install -r requirements-inference.txt  # Pure NumPy/SciPy/PyTorch (zero ANSYS / PyMAPDL)
-python run_all_tests.py                    # Runs make_bundles.py + all 56/56 PyMAPDL-free tests
-python run_all_tests.py --quick            # Fast ~35 s smoke verification
-python 46_digital_twin_app.py              # Launches Hybrid Emulator + live fgmplate solver at [http://127.0.0.1:8050](http://127.0.0.1:8050)
-```
-
 ## Script-to-Artifact Reproducibility Map
 
 All 56 numbered scripts resolve directories via `config.py` (zero hard-coded local paths). Solver environment: **Python 3.12.2** + **ANSYS Mechanical APDL 2024 R1 (v24.1)** via `ansys-mapdl-core==0.74.1`.
@@ -80,7 +73,7 @@ All 56 numbered scripts resolve directories via `config.py` (zero hard-coded loc
 | `55`, `.gitattributes`, `legacy/` | **Phase U13:** True 22-layer `KEYOPT(8)=2` core thermal audit (L09-L11 core amplification + Weibull $P_f$), fresh untouched 15-plate OOD holdout, exact Pagano (1970) 3D & Goodier (1936) bending SCF, soft-core GCI, fixed `V1-V4` taxonomy (`V2=0`, `V4=4`), stress-tail forensics, MC+Sobol input UQ, joint Mahalanobis gate (`1.1%` FRR), LF-safe SHA-256 manifest, `20/20` PyMAPDL-free tests & `legacy/` archive | `results/vv_phase_u13_audit/*.csv`, `results/safe_bundles/` | `fig45` |
 | `56`, `46`, `config.py`, `requirements-inference.txt` | **Phase U14:** Live signed pure-shear buckling (`+tau`/`-tau`, zero `abs()`), 2 extra thick 3D checks (`a/h=7.0`), $T$-updated thermal buckling (`-0.31%`), explicit ceramic $\sigma_1$ conformal head (`8.10%` MAPE, `0%` true false-safe), hardened emulator (enforced `min_dT_cr_K`, strict `SCREENED_FEASIBLE`/`INFEASIBLE_CANDIDATE`, BC refusal, `w_th_um=None`, max-$\sigma$ gate, analytical 2-mode FRF), smooth allowables & `34/34` PyMAPDL-free tests | `results/vv_phase_u14_audit/*.csv`, `results/safe_bundles/` | `fig46` |
 | `benchmarks/`, `CLAIMS_LEDGER.md`, `29`, `30`, `46`, `emulator_core.py` | **Phase 0 (`v0.9-audit`):** Independent exact-3D elasticity verification (`<=0.15%` vs. Li 2008 / Brischetto 2009 / Nguyen 2014 / Srinivas 1970; intact `SSSS` Model C `<=0.24%`), D2 canonical split-invariant `S_eq` fix (5 files), D1 fail-closed gate (`NaN`/missing-manifold refusal), D3 non-duplicated `0.5 mm` mode/buckling PNGs (MAC + SHA-256), D4 frozen disjoint split-conformal bundles (`214/73/73`, zero refit), D5 thermal safety freeze, D7 Model A/B1 exact-3D shell indicators & `34/34` PyMAPDL-free tests | `results/vv_phase_p0_audit/*.csv`, `results/safe_bundles/` | `fig13`--`fig14` (re-verified) |
-| `fgmplate/`, `46`, `run_all_tests.py`, `tests/test_fgmplate_*.py`, `tests/test_phase2_emulator_solver.py` | **Phases 1–5 (`v2.0-ansys-free-emulator`):** Standalone NumPy/SciPy `fgmplate` solver replacing legacy ANSYS/PyMAPDL workflows — Tier 0 exact-3D, Tier 1a Ritz & Q8 SRI FSDT-$S_{\mathrm{eq}}$ (`0.007–0.045%` vs. `0.5 mm` ANSYS 6-BC), Tier 1b soft-core Layerwise (`+0.06%`/`+0.44%` vs. exact 3D), linear buckling (`-0.018%` to `-0.375%` across 8 `SSSS`/`CCCC` modes), 8-mode modal FRF/shock (`99.76%` static capture), nonlinear $k(T)$ thermomechanics (`<=0.087%` across 60 convective ANSYS plates, `-0.042%` updated-$T$ buckling) + Mori–Tanaka phase-level localisation, wired live into `/api/confirm` & `/api/inverse` (**56/56 PyMAPDL-free tests green**) | `results/vv_phase_p1_audit/`, `p3_audit/`, `p4_audit/` | Live UI & CSVs |
+| `fgmplate/`, `46`, `run_all_tests.py`, `tests/test_fgmplate_*.py`, `tests/test_phase2_emulator_solver.py` | **Phases 1–5 (`v2.0-ansys-free-emulator`):** Standalone NumPy/SciPy `fgmplate` solver replacing legacy ANSYS/PyMAPDL workflows — Tier 0 exact-3D, Tier 1a Ritz & Q8 SRI FSDT-$S_{\mathrm{eq}}$ (`0.007–0.045%` vs. `0.5 mm` ANSYS 6-BC), Tier 1b soft-core Layerwise (`+0.06%`/`+0.44%` vs. exact 3D), linear buckling (`-0.018%` to `-0.375%` across 8 `SSSS`/`CCCC` modes), 8-mode modal FRF/shock (`99.76%` static capture), nonlinear $k(T)$ thermomechanics (`<=0.087%` across 60 convective ANSYS plates, `-0.042%` updated-$T$ buckling) + Mori–Tanaka phase-level localisation, wired live into `/api/confirm` & `/api/inverse` (**60/60 PyMAPDL-free tests green**) | `results/vv_phase_p1_audit/`, `p3_audit/`, `p4_audit/` | Live UI & CSVs |
 
 ### Verified Validity Envelope & Phase 0 Audit Guardrails (`v0.9-audit`)
 - **Terminology & Positioning:** The fast tabular model is a **Physics-Guided Residual Surrogate (PGRS)**; **PINN** refers strictly to the zero-data Variational DEM field solver and Hard-IC ODE-PINNs. At `15.72 kg/m^2`, Model C is not a lightweight honeycomb replacement—its equal-mass value is reducing the metal–ceramic interface $\sigma_{xx}$ discontinuity by ~98% (`15.11 -> 0.26 q0`) and keeping brittle $\mathrm{Al_2O_3}$ in compression under top pressure.
@@ -88,7 +81,7 @@ All 56 numbered scripts resolve directories via `config.py` (zero hard-coded loc
 - **Soft-Core Models A & B1:** Single-rotation shell theory breaks down at low `a/h` (up to `-30% f1` / `+108% w` at `a/h = 7`); exact-3D intact-SS indicators flag `63/279` Model A `V1` rows and `36/284` Model B1 `V1` rows above `5%` deflection error. Soft-core panels require a layerwise/zig-zag solver (Phase 1b).
 - **Thermal Safety Module (FROZEN — D5):** Thermal `SF >= 1.5` / `PASS` / Weibull $P_f$ claims from earlier prototypes (`50`, `53`) are **frozen and retracted** pending Phase 6 phase-level failure modeling, because `KEYOPT(8)=2` 22-layer auditing shows graded-core compressive `SF = 0.82–0.86` under immovable `SSSS-I`. Emulator `46` screens room-temperature mechanical faces only (pure-Al von Mises and pure-$\mathrm{Al_2O_3}$ $\sigma_1$).
 - **Frozen Split-Conformal UQ & OOD:** Production bundles (`mech_al_10boot`, `ceramic_s1_10boot`) are fit strictly on `214` plates, calibrated once on disjoint `73` plates (zero refit), and achieve `95.9%–98.6%` one-sided coverage on the untouched `73`-plate blind split. On the independent 15-plate fresh OOD holdout, earlier active learning degraded $f_1$ MAPE (`1.59% -> 2.34%`) and $w$ MAPE (`4.83% -> 5.88%`, `w` coverage `12/15 = 80.0%`).
-- **Fail-Closed Domain Gate:** `emulator_core.check_validity_gate` rejects `NaN`/`Inf`, negative or oversized holes, out-of-range parameters, and missing Mahalanobis manifold files without silent clipping (`56/56` PyMAPDL-free tests green via `python run_all_tests.py`). See `CLAIMS_LEDGER.md`.
+- **Fail-Closed Domain Gate:** `emulator_core.check_validity_gate` rejects `NaN`/`Inf`, negative or oversized holes, out-of-range parameters, and missing Mahalanobis manifold files without silent clipping (`60/60` PyMAPDL-free tests green via `python run_all_tests.py`). See `CLAIMS_LEDGER.md`.
 
 ## ANSYS-Free `fgmplate` Physics Suite (`v2.0-ansys-free-emulator`)
 

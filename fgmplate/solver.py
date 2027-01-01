@@ -16,7 +16,10 @@ def assess_shell_regime(
     ah = min(a_m, b_m) / max(h_m, 1e-12)
     Es = [float(l[2]) for l in layers]
     contrast = max(Es) / max(min(Es), 1.0)
-    needs_layerwise = (contrast > 10.0 and ah < 25.0) or (ah < 5.0)
+    # Exact-3D validity maps (benchmarks/validity_map_modelA.py): for wax cores (E_face/E_core 70-280)
+    # single-rotation FSDT-S_eq still errs by +3.3% w / -1.6% f1 at a/h = 30 and +0.7% w at a/h = 50.
+    # Route every high-contrast section below a/h = 50 to Layerwise (costs ~0.4 s intact).
+    needs_layerwise = (contrast > 10.0 and ah < 50.0) or (ah < 5.0)
     return {
         "min_ab_over_h": round(ah, 2),
         "modulus_contrast": round(contrast, 2),
@@ -41,7 +44,7 @@ def solve_plate(
     """
     Unified ANSYS-free structural plate solver with automatic physics-based tier selection:
       - tier='auto':
-          * Soft-core (E_max/E_min > 10 & a/h < 25) or very thick (a/h < 5) -> Tier 1b Layerwise FE
+          * Soft-core (E_max/E_min > 10 & a/h < 50) or very thick (a/h < 5) -> Tier 1b Layerwise FE
           * Intact without stress recovery -> Tier 1a FSDT-S_eq Ritz (~70 ms)
           * Holed or with stress recovery -> Tier 1a Q8 SRI FSDT-S_eq FE (~0.5 s)
       - tier in {'exact3d', 'ritz', 'fsdt_fe', 'layerwise'}: force explicit tier.
