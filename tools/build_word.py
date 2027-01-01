@@ -1,18 +1,25 @@
 """
 Build a Word (.docx) copy of main.tex that looks like main.pdf in any viewer:
-  * every equation (inline and display) is typeset by LaTeX itself and inserted as a 300-dpi image,
-    so nothing can go missing in Word, LibreOffice, Google Docs or a VS Code preview;
-  * citations, equation / table / figure / section references are resolved from main.aux,
+- equations: --equations native (default) writes editable Microsoft Word equations; --equations image
+    typesets every equation with LaTeX and inserts it as a 300-dpi picture that displays in any viewer
+    (LibreOffice, Google Docs, the VS Code Office Viewer) but cannot be edited as an equation;
+- citations, equation / table / figure / section references are resolved from main.aux,
     exactly as numbered in main.pdf;
-  * Times New Roman body text, numbered headings, numbered figure and table captions.
+- Times New Roman body text, numbered headings, numbered figure and table captions.
 Usage:  python build_word.py <folder containing main.tex, main.aux, paper_figures/> <out.docx>
 Requires: pandoc, a LaTeX distribution with the preview package (TeX Live or MiKTeX), Python packages
 python-docx, pypdf, pillow and either PyMuPDF (pip install pymupdf) or poppler's pdftoppm.
 Run pdflatex on main.tex first so main.aux holds the current numbering.
 """
-import json, os, re, subprocess, sys, shutil, hashlib
+import argparse, hashlib, json, os, re, shutil, subprocess, sys
 
-SRC = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "."); OUT = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else "main.docx")
+_ap = argparse.ArgumentParser(description="Build a Word copy of main.tex")
+_ap.add_argument("src", nargs="?", default=".", help="folder with main.tex, main.aux and paper_figures/")
+_ap.add_argument("out", nargs="?", default="main.docx", help="output .docx path")
+_ap.add_argument("--equations", choices=["native", "image"], default="native",
+                 help="native = editable Word equations (open in Microsoft Word); image = LaTeX-typeset pictures that display in any viewer")
+_args = _ap.parse_args()
+SRC = os.path.abspath(_args.src); OUT = os.path.abspath(_args.out); NATIVE = _args.equations == "native"
 for tool in ("pandoc", "pdflatex"):
     if shutil.which(tool) is None: sys.exit(f"'{tool}' not found on PATH; install it first (see the docstring).")
 WORK = os.path.join(os.path.dirname(OUT), "_word_build"); os.makedirs(WORK, exist_ok=True)
@@ -50,7 +57,8 @@ def collect(x):
         for v in x: collect(v)
 collect(ast["blocks"])
 
-# ---------- typeset every snippet once with the report's fonts ----------
+# ---------- typeset every snippet once with the report's fonts (image mode only) ----------
+if NATIVE: snips = {}
 pre = r"""\documentclass[11pt]{article}
 \usepackage[T1]{fontenc}
 \usepackage{amsmath,amssymb}
@@ -61,39 +69,51 @@ pre = r"""\documentclass[11pt]{article}
 \begin{document}
 """
 order = list(snips.keys())
+# Cache: each equation picture is stored as eq/<hash>.png with its TeX depth in eq/depths.json,
+# so a rebuild only typesets equations that are new or changed since the last run.
+cache_file = os.path.join(EQ, "depths.json")
+try:
+    cache = json.load(open(cache_file))
+except Exception:
+    cache = {}
+todo = [k for k in order if not (k in cache and os.path.exists(os.path.join(EQ, k + ".png")))]
 body = []
-for k in order:
+for k in todo:
     mode, s = snips[k]
     s = re.sub(r"\\label\{[^}]*\}", "", s).replace("\\nonumber", "").replace("\\notag", "")
     s = re.sub(r"\n\s*\n", "\n", s).strip()
-    if mode == "DisplayMath":
-        inner = "$\\displaystyle " + s + "$"
-    else:
-        inner = "$" + s + "$"
+    inner = ("$\\displaystyle " + s + "$") if mode == "DisplayMath" else ("$" + s + "$")
     body.append("\\sbox\\eqbox{" + inner + "}\\typeout{SNIPBOX \\the\\ht\\eqbox\\space\\the\\dp\\eqbox}\\begin{preview}\\usebox\\eqbox\\end{preview}\n")
-open(os.path.join(WORK, "snips.tex"), "w", encoding="utf-8").write(pre + "".join(body) + "\\end{document}\n")
-r = subprocess.run(["pdflatex", "-interaction=nonstopmode", "snips.tex"], cwd=WORK, capture_output=True, text=True)
-log = open(os.path.join(WORK, "snips.log"), encoding="utf-8", errors="ignore").read()
-nerr = log.count("\n! ")
-depths = [float(m.group(2)) for m in re.finditer(r"SNIPBOX ([0-9.]+)pt ([0-9.]+)pt", log)]
-assert len(depths) == len(order), (len(depths), len(order))
-from pypdf import PdfReader
-npages = len(PdfReader(os.path.join(WORK, "snips.pdf")).pages)
-assert npages == len(order), f"snippet pages {npages} != snippets {len(order)} (LaTeX errors: {nerr})"
-for f in os.listdir(EQ): os.remove(os.path.join(EQ, f))
-try:
-    import fitz  # PyMuPDF: works on Windows without poppler
-    doc = fitz.open(os.path.join(WORK, "snips.pdf"))
-    for i, page in enumerate(doc):
-        page.get_pixmap(dpi=DPI, alpha=False).save(os.path.join(EQ, "s-%04d.png" % (i + 1)))
-except ImportError:
-    subprocess.run(["pdftoppm", "-r", str(DPI), "-png", "snips.pdf", os.path.join(EQ, "s")], cwd=WORK, check=True)
-pngs = sorted(os.listdir(EQ), key=lambda n: int(re.findall(r"\d+", n)[-1]))
+nerr = 0
+if todo:
+    open(os.path.join(WORK, "snips.tex"), "w", encoding="utf-8").write(pre + "".join(body) + "\\end{document}\n")
+    subprocess.run(["pdflatex", "-interaction=nonstopmode", "snips.tex"], cwd=WORK, capture_output=True, text=True)
+    log = open(os.path.join(WORK, "snips.log"), encoding="utf-8", errors="ignore").read()
+    nerr = log.count("\n! ")
+    depths = [float(m.group(2)) for m in re.finditer(r"SNIPBOX ([0-9.]+)pt ([0-9.]+)pt", log)]
+    assert len(depths) == len(todo), (len(depths), len(todo))
+    from pypdf import PdfReader
+    npages = len(PdfReader(os.path.join(WORK, "snips.pdf")).pages)
+    assert npages == len(todo), f"snippet pages {npages} != snippets {len(todo)} (LaTeX errors: {nerr})"
+    tmpdir = os.path.join(WORK, "raster"); shutil.rmtree(tmpdir, ignore_errors=True); os.makedirs(tmpdir)
+    try:
+        import fitz  # PyMuPDF: works on Windows without poppler
+        doc = fitz.open(os.path.join(WORK, "snips.pdf"))
+        for i, page in enumerate(doc):
+            page.get_pixmap(dpi=DPI, alpha=False).save(os.path.join(tmpdir, "s-%05d.png" % (i + 1)))
+        doc.close()
+    except ImportError:
+        subprocess.run(["pdftoppm", "-r", str(DPI), "-png", "snips.pdf", os.path.join(tmpdir, "s")], cwd=WORK, check=True)
+    pngs = sorted(os.listdir(tmpdir), key=lambda n: int(re.findall(r"\d+", n)[-1]))
+    for k, fn, dp in zip(todo, pngs, depths):
+        shutil.move(os.path.join(tmpdir, fn), os.path.join(EQ, k + ".png")); cache[k] = dp
+    json.dump(cache, open(cache_file, "w"))
 from PIL import Image
 img_of = {}
-for k, fn in zip(order, pngs):
-    p = os.path.join(EQ, fn); w, h = Image.open(p).size
-    img_of[k] = (p, w / DPI, h / DPI, depths[order.index(k)] + 0.3)
+for k in order:
+    p = os.path.join(EQ, k + ".png"); w, h = Image.open(p).size
+    img_of[k] = (p, w / DPI, h / DPI, cache[k] + 0.3)
+n_new = len(todo)
 
 # ---------- rewrite the AST ----------
 eq_labels = [m.group(1) for m in re.finditer(r"\\begin\{(?:equation|align)\}.*?\\label\{([^}]*)\}", tex, re.S)]
@@ -109,20 +129,23 @@ def fix_inlines(lst):
         t = x.get("t")
         if t == "Math":
             mode, s = x["c"][0]["t"], x["c"][1]; k = key_of(mode, s)
+            eq_node = x if NATIVE else (img(k) if mode != "DisplayMath" else None)
             if mode == "DisplayMath":
                 n = eq_labels[disp_counter[0]] if disp_counter[0] < len(eq_labels) else None
                 disp_counter[0] += 1
                 num = labels.get(n, str(disp_counter[0]))
-                out.append({"t": "DISPLAY", "c": [img(k), S("\u2003\u2003(" + num + ")")]})
+                body_eq = dict(x, c=[{"t": "InlineMath"}, re.sub(r"\\label\{[^}]*\}", "", s)]) if NATIVE else img(k)
+                if NATIVE and "\\displaystyle" not in s:
+                    body_eq["c"][1] = "\\displaystyle " + body_eq["c"][1]
+                out.append({"t": "DISPLAY", "c": [body_eq, S("\u2003\u2003(" + num + ")")]})
             else:
-                out.append(img(k))
+                out.append(eq_node)
         elif t == "Cite":
             keys = [c["citationId"] for c in x["c"][0]]
             out.append(S("[" + ",".join(cites.get(kk, "?") for kk in keys) + "]"))
         elif t == "RawInline" and x["c"][0] == "latex":
             m = re.match(r"\\cite\{([^}]*)\}", x["c"][1].strip())
             if m: out.append(S("[" + ",".join(cites.get(kk.strip(), "?") for kk in m.group(1).split(",")) + "]"))
-            # other raw LaTeX fragments are layout commands and are dropped
         elif t == "Link":
             attrs = dict(x["c"][0][2])
             if "reference" in attrs:
@@ -163,7 +186,7 @@ def split_display(blocks, depth_fig=0):
 def walk(x, depth_fig=0):
     if isinstance(x, list):
         if any(isinstance(v, dict) and v.get("t") in ("Para", "Plain") for v in x):
-            x[:] = split_display(x, depth_fig)          # handles Para/Plain, recurses into the rest
+            x[:] = split_display(x, depth_fig)
         else:
             for v in x: walk(v, depth_fig)
         return
@@ -202,8 +225,10 @@ json.dump(ast, open(os.path.join(WORK, "ast_fixed.json"), "w"))
 ref = os.path.join(WORK, "ref.docx")
 open(ref, "wb").write(subprocess.run(["pandoc", "--print-default-data-file", "reference.docx"], capture_output=True, check=True).stdout)
 import docx
-from docx.shared import Pt, RGBColor
+from docx.shared import Pt, RGBColor, Inches
 from docx.oxml.ns import qn
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.style import WD_STYLE_TYPE
 d = docx.Document(ref)
 for st in d.styles:
     try:
@@ -226,22 +251,23 @@ for name, size, bold in [("Normal", 11, None), ("Body Text", 11, None), ("First 
         if name.startswith("Heading") or name == "Title": st.font.italic = False
     except KeyError:
         pass
-from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.enum.style import WD_STYLE_TYPE
 if "Display Equation" not in [x.name for x in d.styles]:
     es = d.styles.add_style("Display Equation", WD_STYLE_TYPE.PARAGRAPH); es.base_style = d.styles["Normal"]
     es.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
     es.paragraph_format.space_before = Pt(4); es.paragraph_format.space_after = Pt(4)
 sec = d.sections[0]
-from docx.shared import Inches
 sec.page_width, sec.page_height = Inches(8.27), Inches(11.69)
 for side in ("left_margin", "right_margin", "top_margin", "bottom_margin"): setattr(sec, side, Inches(1))
 d.save(ref)
 
-subprocess.run(["pandoc", os.path.join(WORK, "ast_fixed.json"), "-f", "json", "-t", "docx", "-o", OUT,
-                "--reference-doc", ref, "--number-sections", "--resource-path", SRC], cwd=SRC, check=True)
+FINAL = OUT
+OUT = os.path.join(WORK, "out.docx")
+pr = subprocess.run(["pandoc", os.path.join(WORK, "ast_fixed.json"), "-f", "json", "-t", "docx", "-o", OUT,
+                "--reference-doc", ref, "--number-sections", "--resource-path", SRC], cwd=SRC, capture_output=True, text=True)
+if pr.returncode: sys.exit(pr.stderr)
+bad_math = [l for l in pr.stderr.splitlines() if "convert TeX math" in l]
+if bad_math: print("WARNING: equations pandoc could not convert:", *bad_math[:10], sep="\n  ")
 os.remove(os.path.join(SRC, "_pandoc_src.tex"))
-# lower each inline equation image by its TeX depth so it sits on the text baseline
 import zipfile
 zin = zipfile.ZipFile(OUT); xml = zin.read("word/document.xml").decode("utf-8")
 def lower(m):
@@ -256,7 +282,6 @@ def lower(m):
     return run.replace("<w:r>", "<w:r><w:rPr>" + pos + "</w:rPr>", 1)
 xml = re.sub(r"<w:r>(?:(?!</w:r>).)*?<w:drawing>.*?</w:drawing>.*?</w:r>", lower, xml, flags=re.S)
 xml = xml.replace("<wp:inline>", '<wp:inline distT="0" distB="0" distL="0" distR="0">')
-# tables: full text width, evenly seeded columns, Word autofit to contents
 def fix_tbl(m):
     tb = m.group(0)
     n = len(re.findall(r"<w:gridCol ", tb.split("</w:tblGrid>")[0]))
@@ -273,6 +298,15 @@ with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
     for item in zin.infolist():
         zout.writestr(item, xml.encode("utf-8") if item.filename == "word/document.xml" else zin.read(item.filename))
 zin.close(); os.replace(tmp, OUT)
-print(f"snippets typeset: {len(order)} (LaTeX errors in snippet run: {nerr}); display equations: {disp_counter[0]}; "
+try:
+    shutil.copyfile(OUT, FINAL)
+except PermissionError:
+    alt = os.path.splitext(FINAL)[0] + "_updated.docx"
+    shutil.copyfile(OUT, alt)
+    print(f"NOTE: {os.path.basename(FINAL)} is open in another program, so the new version was saved as {os.path.basename(alt)}. "
+          "Close the file in Word and it will be overwritten next time.")
+    FINAL = alt
+OUT = FINAL
+print(f"equation mode: {'native Word equations' if NATIVE else 'LaTeX images'}; equations: {len(order)} ({n_new} newly typeset, LaTeX errors: {nerr}); display equations: {disp_counter[0]}; "
       f"figures: {fig_counter[0]}; tables: {tab_counter[0]}; citations resolved from aux: {len(cites)}")
 print("wrote", OUT)

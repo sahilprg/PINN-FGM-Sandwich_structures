@@ -18,5 +18,7 @@
   "latex-workshop.latex.autoClean.run": "onSucceeded",
   "latex-workshop.latex.clean.fileTypes": ["*.aux.bak", "*.fls", "*.fdb_latexmk", "*.synctex(busy)", "texput.log"],
   "latex-workshop.message.warning.show": false,
+  // Open .docx files in the Office Viewer extension instead of the text editor (shows "binary file" otherwise)
+  "workbench.editorAssociations": { "*.docx": "cweijan.officeViewer" },
   "files.exclude": { "**/_word_build": true, "**/*.synctex.gz": true }
 }

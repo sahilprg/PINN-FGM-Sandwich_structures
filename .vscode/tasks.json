@@ -2,10 +2,40 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Report: build Word copy (main.docx)",
+      "label": "Report: live PDF + Word (main.docx editable, main_view.docx for the VS Code viewer)",
+      "type": "shell",
+      "command": "python tools/watch_report.py --view",
+      "windows": {
+        "command": ".\\venv\\Scripts\\python.exe tools/watch_report.py --view"
+      },
+      "isBackground": true,
+      "problemMatcher": [],
+      "runOptions": {
+        "runOn": "folderOpen"
+      },
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "group": "report"
+      }
+    },
+    {
+      "label": "Report: build Word copy (main.docx, editable equations)",
       "type": "shell",
       "command": "python tools/build_word.py . main.docx",
-      "windows": { "command": ".\\venv\\Scripts\\python.exe tools/build_word.py . main.docx" },
+      "windows": {
+        "command": ".\\venv\\Scripts\\python.exe tools/build_word.py . main.docx"
+      },
+      "problemMatcher": [],
+      "group": "build"
+    },
+    {
+      "label": "Report: build view-only Word copy (main_view.docx, equations as images)",
+      "type": "shell",
+      "command": "python tools/build_word.py . main_view.docx --equations image",
+      "windows": {
+        "command": ".\\venv\\Scripts\\python.exe tools/build_word.py . main_view.docx --equations image"
+      },
       "problemMatcher": [],
       "group": "build"
     },
@@ -15,6 +45,18 @@
       "command": "pdflatex -interaction=nonstopmode main.tex && pdflatex -interaction=nonstopmode main.tex",
       "problemMatcher": [],
       "group": "build"
+    },
+    {
+      "label": "Report: open main.docx in Microsoft Word",
+      "type": "shell",
+      "command": "xdg-open main.docx",
+      "windows": {
+        "command": "Start-Process main.docx"
+      },
+      "osx": {
+        "command": "open main.docx"
+      },
+      "problemMatcher": []
     }
   ]
 }
